@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load student_labels %}
 {% block content %}
   <div class="d-flex justify-content-between align-items-start">
     <div><h1>{{ run.project.name }}: results</h1><p>{{ run.cohort.original_filename }} | {{ run.created_at }}</p></div>
@@ -35,8 +36,8 @@
       <tbody>{% for membership in team.members.all %}<tr>
         <td>{{ membership.student.first_name }} {{ membership.student.last_name }}</td>
         <td>{{ membership.student.email }}</td>
-        <td>{{ membership.student.gender|default_if_none:'-' }}</td>
-        <td>{{ membership.student.ethnicity|default_if_none:'-' }}</td>
+        <td>{{ membership.student.gender|gender_label }}</td>
+        <td>{{ membership.student.ethnicity|ethnicity_label }}</td>
         <td>{{ membership.student.c_score|default_if_none:'-' }}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
