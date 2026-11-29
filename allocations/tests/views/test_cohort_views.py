@@ -1,5 +1,6 @@
 """Tests of the cohort views in allocations/views/cohort_views.py."""
 
+from datetime import timedelta
 from pathlib import Path
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -204,3 +205,26 @@ class CohortUploadViewTestCase(TestCase):
         )
         self.assertEqual(response.status_code, 404)
         self.assertEqual(Cohort.objects.count(), 0)
+
+
+class ProjectPageCohortsTestCase(TestCase):
+    """Tests of the cohorts section on the project page."""
+
+    def setUp(self):
+        self.user = create_user()
+        self.project = Project.objects.create(name='SEG 2026', owner=self.user)
+        self.url = reverse('project_detail', args=[self.project.id])
+        self.client.force_login(self.user)
+
+    def test_project_page_links_to_the_upload_page(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, reverse('cohort_upload', args=[self.project.id]))
+
+    def test_project_page_links_to_each_cohort_newest_first(self):
+        older = Cohort.objects.create(project=self.project, original_filename='older.csv')
+        newer = Cohort.objects.create(project=self.project, original_filename='newer.csv')
+        Cohort.objects.filter(pk=older.pk).update(uploaded_at=newer.uploaded_at - timedelta(days=1))
+        response = self.client.get(self.url)
+        self.assertContains(response, reverse('cohort_detail', args=[newer.id]))
+        content = response.content.decode()
+        self.assertLess(content.index('newer.csv'), content.index('older.csv'))
