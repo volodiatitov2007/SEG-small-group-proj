@@ -36,6 +36,13 @@ class StartRunViewTestCase(TestCase):
         self.assertEqual(run.cohort, cohort)
         self.assertEqual(run.status, AllocationRun.Status.OK)
 
+    def test_run_uses_team_size_and_gender_rules_until_policies_can_be_chosen(self):
+        self.add_cohort()
+        self.client.login(username=self.owner.username, password=PASSWORD)
+        self.client.post(self.url)
+        keys = [rule['key'] for rule in AllocationRun.objects.get().policy_snapshot['rules']]
+        self.assertEqual(keys, ['team_size', 'gender'])
+
     def test_post_uses_the_latest_cohort(self):
         self.add_cohort(filename='old.csv')
         latest = self.add_cohort(filename='new.csv')

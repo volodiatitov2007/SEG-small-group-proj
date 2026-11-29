@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('allocations', '0003_alter_allocationrun_cohort_and_more'),
+        ('allocations', '0004_policy'),
     ]
 
     operations = [

@@ -1,3 +1,5 @@
+"""Views for running allocations."""
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect
@@ -5,10 +7,11 @@ from django.views.decorators.http import require_POST
 
 from allocations import services
 from allocations.models import Project
-from allocations.policies import TeamSizeRule
+from allocations.policies import GenderRule, TeamSizeRule
 
-# shortcut: no Policy model on main yet, swap in the project's policy when Wasif's Policy lands
-DEFAULT_RULES = [TeamSizeRule(4, 5).to_dict()]
+# shortcut: the brief's reference policy so far (team size 4-5 hard, gender high priority soft),
+# replace with the project's saved policy once the policy dropdown lands
+DEFAULT_RULES = [TeamSizeRule(4, 5).to_dict(), GenderRule(hard=False, priority=1).to_dict()]
 
 
 @login_required
