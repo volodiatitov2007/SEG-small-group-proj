@@ -5,7 +5,7 @@ There are no Django views or models in here, so it can be tested on its own.
 
 import csv
 import io
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -274,3 +274,18 @@ def apply_marks(result, marks):
         if row['c_score'] is None:
             result.missing_c_scores.append(f"{row['first_name']} {row['last_name']} ({row['email']})")
     result.marks_only = sorted(set(marks.c_scores) - registered)
+
+
+def parse_upload(cohort_file, marks_file=None):
+    """Read a cohort file and, if one is given, a marks file, matching the c-scores to students by email."""
+    result = parse_cohort_csv(cohort_file)
+    if marks_file is None or result.file_errors:
+        return result
+    marks = parse_marks_csv(marks_file)
+    for problem in marks.file_errors:
+        result.file_errors.append(replace(problem, message=f'Marks file: {problem.message}'))
+    for problem in marks.bad_rows:
+        result.warnings.append(replace(problem, message=f'Marks file: {problem.message} This mark was not used.'))
+    if not marks.file_errors:
+        apply_marks(result, marks)
+    return result
