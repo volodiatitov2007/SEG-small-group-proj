@@ -1,7 +1,7 @@
 from django.test import TestCase
 
 from allocations.forms import PolicyForm
-from allocations.models import Policy, Project
+from allocations.models import Cohort, Policy, Project, Student
 from allocations.policies import GenderRule, TeamSizeRule
 from allocations.tests.helpers import create_user
 
@@ -111,3 +111,52 @@ class PolicyFormEditTestCase(TestCase):
         self.assertEqual(self.policy.name, 'Renamed')
         self.assertEqual(self.policy.rules, [TeamSizeRule(4, 5).to_dict()])
         self.assertEqual(Policy.objects.count(), 1)
+
+
+class PolicyFormCohortSizeTestCase(TestCase):
+    """Tests that team sizes are checked against the project's latest cohort."""
+
+    def setUp(self):
+        self.project = Project.objects.create(name='SEG 2026', owner=create_user())
+        self.data = {
+            'name': 'Reference', 'min_size': 4, 'max_size': 5,
+            'use_gender_rule': True, 'gender_priority': 1,
+        }
+
+    def add_cohort(self, filename, student_count):
+        cohort = Cohort.objects.create(project=self.project, original_filename=filename)
+        Student.objects.bulk_create(
+            Student(
+                cohort=cohort, first_name='Student', last_name=str(number), email=f's{number}@example.com',
+            )
+            for number in range(student_count)
+        )
+        return cohort
+
+    def form(self, **changes):
+        return PolicyForm({**self.data, **changes}, project=self.project)
+
+    def test_sizes_the_latest_cohort_cannot_be_split_into_are_rejected(self):
+        self.add_cohort('cohort.csv', 20)
+        form = self.form(min_size=30, max_size=40)
+        self.assertFalse(form.is_valid())
+        self.assertIn(
+            '20 students cannot be split into teams of 30-40. That is the latest cohort, cohort.csv.',
+            form.errors['max_size'],
+        )
+
+    def test_sizes_that_fit_the_latest_cohort_are_allowed(self):
+        self.add_cohort('cohort.csv', 20)
+        self.assertTrue(self.form(min_size=4, max_size=5).is_valid())
+
+    def test_only_the_latest_cohort_is_checked(self):
+        self.add_cohort('old.csv', 7)
+        self.add_cohort('new.csv', 20)
+        self.assertTrue(self.form(min_size=4, max_size=5).is_valid())
+
+    def test_any_sizes_are_allowed_before_a_cohort_is_uploaded(self):
+        self.assertTrue(self.form(min_size=400, max_size=500).is_valid())
+
+    def test_a_cohort_with_no_students_is_not_checked(self):
+        self.add_cohort('empty.csv', 0)
+        self.assertTrue(self.form(min_size=400, max_size=500).is_valid())

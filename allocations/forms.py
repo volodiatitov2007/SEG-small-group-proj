@@ -8,6 +8,7 @@ from django.contrib.auth.forms import (
 
 from .models import Project, User
 from .policies import GenderRule, TeamSizeRule, rule_from_dict
+from .policies.evaluator import team_size_problem
 
 
 class BootstrapFormMixin:
@@ -76,9 +77,27 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
     def clean(self):
         cleaned_data = super().clean()
         min_size, max_size = cleaned_data.get('min_size'), cleaned_data.get('max_size')
-        if min_size is not None and max_size is not None and max_size < min_size:
-            self.add_error('max_size', 'The largest team size must be at least the smallest.')
+        if min_size is not None and max_size is not None:
+            if max_size < min_size:
+                self.add_error('max_size', 'The largest team size must be at least the smallest.')
+            else:
+                problem = self._latest_cohort_problem(min_size, max_size)
+                if problem:
+                    self.add_error('max_size', problem)
         return cleaned_data
+
+    def _latest_cohort_problem(self, min_size, max_size):
+        """Explain why the latest cohort cannot be split into teams of this size, or return None."""
+        cohort = self.project.cohorts.order_by('-uploaded_at', '-pk').first()
+        if cohort is None:
+            return None
+        student_count = cohort.students.count()
+        if student_count == 0:
+            return None
+        problem = team_size_problem(student_count, min_size, max_size)
+        if problem is None:
+            return None
+        return f'{problem} That is the latest cohort, {cohort.original_filename}.'
 
     def build_rules(self):
         """Return the rules chosen in the form. Call only after is_valid()."""
