@@ -1,10 +1,13 @@
 """Tests of parse_upload in allocations/csv_import.py."""
 
 import io
+from pathlib import Path
 
 from django.test import SimpleTestCase
 
 from allocations.csv_import import parse_upload
+
+FIXTURES = Path(__file__).resolve().parent.parent / 'fixtures' / 'csv'
 
 
 def csv_file(text):
@@ -44,3 +47,43 @@ class ParseUploadTestCase(SimpleTestCase):
         result = parse_upload(csv_file('first_name,last_name\nAda,Lovelace\n'), marks_file)
         self.assertEqual(len(result.file_errors), 1)
         self.assertEqual(marks_file.tell(), 0)
+
+
+class KeatsSampleFilesTestCase(SimpleTestCase):
+    """Tests with the sample registrations and marks files published on KEATS with the addendum."""
+
+    def parse(self, marks=True):
+        with open(FIXTURES / 'sample_registrations_file.csv', 'rb') as registrations_file:
+            if not marks:
+                return parse_upload(registrations_file)
+            with open(FIXTURES / 'sample_marks_file.csv', 'rb') as marks_file:
+                return parse_upload(registrations_file, marks_file)
+
+    def test_both_files_give_300_students_each_with_a_c_score(self):
+        result = self.parse()
+        self.assertEqual(len(result.rows), 300)
+        self.assertTrue(all(row['c_score'] is not None for row in result.rows))
+
+    def test_both_files_have_no_problems_or_mismatches(self):
+        result = self.parse()
+        self.assertEqual(result.file_errors, [])
+        self.assertEqual(result.bad_rows, [])
+        self.assertEqual(result.warnings, [])
+        self.assertEqual(result.missing_c_scores, [])
+        self.assertEqual(result.marks_only, [])
+
+    def test_first_student_is_matched_to_their_mark(self):
+        self.assertEqual(self.parse().rows[0], {
+            'first_name': 'Rahul',
+            'last_name': 'Khan',
+            'email': 'rahul.khan@students.example',
+            'gender': 2,
+            'ethnicity': 1,
+            'c_score': 57,
+            'extra': {'schedule': '1: Yes', 'ambition': '1: Exceed workload'},
+        })
+
+    def test_registrations_file_alone_imports_everyone_without_a_c_score(self):
+        result = self.parse(marks=False)
+        self.assertEqual(len(result.rows), 300)
+        self.assertTrue(all(row['c_score'] is None for row in result.rows))
