@@ -33,8 +33,9 @@ def allocate(students: list[StudentView], rules: list[Rule], time_limit: float =
              seed: int = 0, max_steps: int | None = None) -> AllocationResult:
     """Return the best allocation found within the time limit, or why there is none.
 
-    Every team count the size range allows is searched, fewest teams first, each with an equal share of the
-    remaining time. The best-scoring count wins and a tie goes to the fewer teams.
+    Every team count the size range allows is searched, fewest teams first. The fewest-teams count gets the
+    whole time limit, so this is never worse than searching that count alone; any time it leaves is shared
+    equally by the other counts. The best-scoring count wins and a tie goes to the fewer teams.
     Same seed and max_steps give the same teams; without max_steps the deadline may cut the search at a different point.
     """
     started = time.monotonic()
@@ -60,14 +61,14 @@ def allocate(students: list[StudentView], rules: list[Rule], time_limit: float =
     for rule in rules:
         rule.prepare(list(students))
     counts = _team_counts(len(students), min_size, max_size)
-    # shortcut: a wide size range (min_size=1 on 300 students is ~240 counts) splits the time limit thinly
-    # across the counts; upgrade by capping the counts tried or searching the most promising ones first
+    # shortcut: a wide size range (min_size=1 on 300 students is ~240 counts) splits the leftover time thinly
+    # across the extra counts; upgrade by capping the counts tried or searching the most promising ones first
     best_teams, best_score = None, None
     for index, count in enumerate(counts):
         now = time.monotonic()
         if best_teams is not None and now >= deadline:
             break
-        count_deadline = now + max(0.0, deadline - now) / (len(counts) - index)
+        count_deadline = deadline if index == 0 else now + max(0.0, deadline - now) / (len(counts) - index)
         teams = _greedy_start(students, count)
         _local_search(teams, rules, min_size, max_size, count_deadline, random.Random(seed), max_steps)
         score = _score(rules, teams)

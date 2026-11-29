@@ -72,3 +72,27 @@ class TeamCountSearchTestCase(TestCase):
         result = allocate(students, rules)
         assert_ok_invariants(self, result, students, rules)
         self.assertLess(result.duration_seconds, 30)
+
+    def test_three_hundred_students_with_a_soft_rule_search_every_count_and_finish_under_thirty_seconds(self):
+        students = make_students(300, c_scores=[number % 101 for number in range(300)])
+        rules = [TeamSizeRule(4, 5), TeamSizeRule(4, 4, hard=False, priority=2)]
+        counts, result = self.counts_tried(rules, students)
+        self.assertEqual(counts, list(range(60, 76)))
+        assert_ok_invariants(self, result, students, rules)
+        self.assertEqual(len(result.teams), 75)
+        self.assertEqual(result.violations, [])
+        self.assertLess(result.duration_seconds, 30)
+
+    def test_a_count_other_than_the_fewest_wins_when_it_scores_better(self):
+        rules = [TeamSizeRule(2, 5), self.soft_rule]
+        counts, result = self.counts_tried(rules)
+        self.assertEqual(counts, [2, 3, 4, 5])
+        self.assertEqual(len(result.teams), 3)
+
+    def test_the_fewest_teams_count_gets_the_whole_time_limit_and_later_counts_share_the_rest(self):
+        with patch.object(allocator, '_local_search', wraps=allocator._local_search) as local_search:
+            with patch.object(allocator.time, 'monotonic', side_effect=lambda: 100.0):
+                allocate(self.students, [TeamSizeRule(2, 5), self.soft_rule], time_limit=12.0, max_steps=10)
+        deadlines = [call.args[4] for call in local_search.call_args_list]
+        self.assertEqual(deadlines[0], 112.0)
+        self.assertEqual(deadlines[1:], [100.0 + 12.0 / 3, 100.0 + 12.0 / 2, 100.0 + 12.0 / 1])
