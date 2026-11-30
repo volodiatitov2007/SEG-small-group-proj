@@ -17,4 +17,5 @@ from .user_management_views import (
 )
 from .policy_views import policy_create, policy_list, policy_update
 from .results_views import export_run_csv, project_detail, run_detail
+from .run_views import start_run
 from .project_views import project_create, project_delete, project_list, project_update
