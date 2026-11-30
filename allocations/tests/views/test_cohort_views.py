@@ -206,6 +206,44 @@ class CohortUploadViewTestCase(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(Cohort.objects.count(), 0)
 
+    def upload_with_marks(self, registrations, marks):
+        """Post a registrations file and a marks file to the upload page, following the redirect."""
+        files = {
+            'file': SimpleUploadedFile('registrations.csv', registrations.encode('utf-8')),
+            'marks_file': SimpleUploadedFile('marks.csv', marks.encode('utf-8')),
+        }
+        return self.client.post(self.url, files, follow=True)
+
+    def test_marks_file_gives_students_their_c_scores(self):
+        self.upload_with_marks(
+            'first_name,last_name,email\nAda,Lovelace,ada@example.org\n', 'name,email,c-score\nAda,ada@example.org,57\n'
+        )
+        self.assertEqual(Student.objects.get().c_score, 57)
+
+    def test_students_without_a_mark_are_listed_on_the_cohort_page(self):
+        response = self.upload_with_marks(
+            'first_name,last_name,email\nAda,Lovelace,ada@example.org\nAlan,Turing,alan@example.org\n',
+            'name,email,c-score\nAda,ada@example.org,57\n',
+        )
+        self.assertContains(response, '1 student has no c-score')
+        self.assertContains(response, 'Alan Turing (alan@example.org)')
+
+    def test_marks_for_unregistered_students_are_listed_and_not_imported(self):
+        response = self.upload_with_marks(
+            'first_name,last_name,email\nAda,Lovelace,ada@example.org\n',
+            'name,email,c-score\nAda,ada@example.org,57\nBob,bob@example.org,40\n',
+        )
+        self.assertEqual(Student.objects.count(), 1)
+        self.assertContains(response, 'is not registered, so not imported')
+        self.assertContains(response, 'bob@example.org')
+
+    def test_broken_marks_file_saves_nothing(self):
+        response = self.upload_with_marks(
+            'first_name,last_name,email\nAda,Lovelace,ada@example.org\n', 'name,email\nAda,ada@example.org\n'
+        )
+        self.assertEqual(Cohort.objects.count(), 0)
+        self.assertContains(response, 'Marks file: Required column')
+
 
 class ProjectPageCohortsTestCase(TestCase):
     """Tests of the cohorts section on the project page."""

@@ -181,16 +181,34 @@ class UserUpdateForm(BootstrapFormMixin, forms.ModelForm):
 
 
 class CohortUploadForm(BootstrapFormMixin, forms.Form):
-    """Form to upload a cohort CSV file."""
+    """Form to upload a registrations CSV file, and optionally a marks CSV file with the c-scores."""
 
-    file = forms.FileField(label='Cohort CSV file', widget=forms.FileInput(attrs={'accept': '.csv'}))
+    file = forms.FileField(
+        label='Registrations CSV file',
+        help_text='Columns first_name, last_name and email, and optionally gender, ethnicity, c-score and others.',
+        widget=forms.FileInput(attrs={'accept': '.csv'}),
+    )
+    marks_file = forms.FileField(
+        label='Marks CSV file (optional)',
+        required=False,
+        help_text='Columns email and c-score. Each c-score is matched to a student by email.',
+        widget=forms.FileInput(attrs={'accept': '.csv'}),
+    )
 
     def clean_file(self):
-        """Only accept files whose name ends in .csv."""
-        file = self.cleaned_data['file']
-        if not file.name.lower().endswith('.csv'):
-            raise forms.ValidationError('Please upload a .csv file.')
-        return file
+        """Only accept a registrations file whose name ends in .csv."""
+        return _csv_file_only(self.cleaned_data['file'])
+
+    def clean_marks_file(self):
+        """Only accept a marks file whose name ends in .csv, if one was given."""
+        return _csv_file_only(self.cleaned_data['marks_file'])
+
+
+def _csv_file_only(file):
+    """Return the file if its name ends in .csv, or raise a validation error."""
+    if file and not file.name.lower().endswith('.csv'):
+        raise forms.ValidationError('Please upload a .csv file.')
+    return file
 
 
 class ProjectForm(BootstrapFormMixin, forms.ModelForm):

@@ -3,7 +3,7 @@
 {% block content %}
   <p><a href="{% url 'project_detail' project.id %}">Back to {{ project.name }}</a></p>
   <h1>Upload a cohort</h1>
-  <p>Upload a CSV file with the columns first_name, last_name and email. The columns gender, ethnicity and c-score are optional, and any other columns are kept.</p>
+  <p>Upload the registrations file. If the c-scores come in a separate marks file, upload that too and the c-scores are matched to students by email.</p>
 
   {% if result.file_errors %}
     <div class="alert alert-danger">

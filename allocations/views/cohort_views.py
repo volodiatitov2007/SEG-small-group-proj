@@ -6,7 +6,7 @@ from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
 
 from allocations.cohort_import import save_cohort
-from allocations.csv_import import parse_cohort_csv
+from allocations.csv_import import parse_upload
 from allocations.forms import CohortUploadForm
 from allocations.models import Cohort, Project
 
@@ -22,12 +22,14 @@ def cohort_upload(request, project_id):
         form = CohortUploadForm(request.POST, request.FILES)
         if form.is_valid():
             uploaded_file = form.cleaned_data['file']
-            result = parse_cohort_csv(uploaded_file)
+            result = parse_upload(uploaded_file, form.cleaned_data['marks_file'])
             if not result.file_errors:
                 cohort = save_cohort(project, uploaded_file.name, result)
                 request.session[f'cohort_upload_{cohort.id}'] = {
                     'bad_rows': [problem.message for problem in result.bad_rows],
                     'warnings': [problem.message for problem in result.warnings],
+                    'missing_c_scores': result.missing_c_scores,
+                    'marks_only': result.marks_only,
                 }
                 skipped = len({problem.row_number for problem in result.bad_rows})
                 messages.success(request, f'Uploaded {uploaded_file.name}: imported {len(result.rows)}, skipped {skipped}.')

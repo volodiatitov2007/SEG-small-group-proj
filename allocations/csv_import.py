@@ -5,7 +5,7 @@ There are no Django views or models in here, so it can be tested on its own.
 
 import csv
 import io
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -39,35 +39,19 @@ class ImportResult:
     file_errors: list = field(default_factory=list)  # Problems with the whole file, so nothing is imported
     warnings: list = field(default_factory=list)  # Problems worth showing, but the row is still imported
     columns: list = field(default_factory=list)  # the file's column names, in order
+    missing_c_scores: list = field(default_factory=list)  # students with no c-score after the marks file
+    marks_only: list = field(default_factory=list)  # emails in the marks file but not in this file
 
 
 def parse_cohort_csv(uploaded_file):
     """Read a cohort CSV file and return its good rows, bad rows, file errors and warnings."""
     result = ImportResult()
-    try:
-        text = uploaded_file.read().decode('utf-8-sig')
-    except UnicodeDecodeError:
-        result.file_errors.append(Problem(
-            row_number=None,
-            column='',
-            value='',
-            message='The file could not be read. Save it as "CSV UTF-8" and upload it again.',
-        ))
+    reader = _read_csv(uploaded_file, result)
+    if reader is None:
         return result
-
-    reader = csv.DictReader(io.StringIO(text))
     columns = reader.fieldnames or []
     result.columns = columns
-
-    for column in REQUIRED_COLUMNS:
-        if column not in columns:
-            result.file_errors.append(Problem(
-                row_number=None,
-                column=column,
-                value='',
-                message=f"Required column '{column}' is missing. Columns found: {', '.join(columns)}.",
-            ))
-
+    _check_columns(columns, REQUIRED_COLUMNS, result)
     if result.file_errors:
         return result
 
@@ -95,6 +79,33 @@ def parse_cohort_csv(uploaded_file):
             message='No students could be imported from this file.',
         ))
     return result
+
+
+def _read_csv(uploaded_file, result):
+    """Return a reader for the rows of an uploaded CSV file, or None if it is not UTF-8 text."""
+    try:
+        text = uploaded_file.read().decode('utf-8-sig')
+    except UnicodeDecodeError:
+        result.file_errors.append(Problem(
+            row_number=None,
+            column='',
+            value='',
+            message='The file could not be read. Save it as "CSV UTF-8" and upload it again.',
+        ))
+        return None
+    return csv.DictReader(io.StringIO(text))
+
+
+def _check_columns(columns, required_columns, result):
+    """Report each required column that the file does not have."""
+    for column in required_columns:
+        if column not in columns:
+            result.file_errors.append(Problem(
+                row_number=None,
+                column=column,
+                value='',
+                message=f"Required column '{column}' is missing. Columns found: {', '.join(columns)}.",
+            ))
 
 
 def _check_required_values(row, row_number, result):
@@ -212,3 +223,69 @@ def _clean_row(row, columns):
         if column not in known_columns:
             student['extra'][column] = (row[column] or '').strip()
     return student
+
+
+MARKS_COLUMNS = ['email', C_SCORE_COLUMN]
+
+
+@dataclass
+class MarksResult:
+    """What came out of reading a marks file."""
+
+    c_scores: dict = field(default_factory=dict)  # each good row's c-score, by lowercased email
+    bad_rows: list = field(default_factory=list)  # a Problem for each reason a row was skipped
+    file_errors: list = field(default_factory=list)  # Problems with the whole file, so no marks are used
+
+
+def parse_marks_csv(uploaded_file):
+    """Read a marks CSV file and return each student's c-score by email, and any problems."""
+    result = MarksResult()
+    reader = _read_csv(uploaded_file, result)
+    if reader is None:
+        return result
+    _check_columns(reader.fieldnames or [], MARKS_COLUMNS, result)
+    if result.file_errors:
+        return result
+
+    seen_emails = {}
+    for row_number, row in enumerate(reader, start=2):
+        problems_before = len(result.bad_rows)
+        for column in MARKS_COLUMNS:
+            if not (row[column] or '').strip():
+                result.bad_rows.append(Problem(row_number, column, '', f'Row {row_number}: {column} is empty.'))
+        if len(result.bad_rows) == problems_before:
+            _check_email(row, row_number, seen_emails, result)
+            _check_c_score(row, row_number, result)
+
+        if len(result.bad_rows) == problems_before:
+            email = row['email'].strip().lower()
+            seen_emails[email] = row_number
+            result.c_scores[email] = int(row[C_SCORE_COLUMN].strip())
+    return result
+
+
+def apply_marks(result, marks):
+    """Fill in each good row's c-score from a marks file, and note the students that do not match."""
+    registered = set()
+    for row in result.rows:
+        registered.add(row['email'])
+        if row['email'] in marks.c_scores:
+            row['c_score'] = marks.c_scores[row['email']]
+        if row['c_score'] is None:
+            result.missing_c_scores.append(f"{row['first_name']} {row['last_name']} ({row['email']})")
+    result.marks_only = sorted(set(marks.c_scores) - registered)
+
+
+def parse_upload(cohort_file, marks_file=None):
+    """Read a cohort file and, if one is given, a marks file, matching the c-scores to students by email."""
+    result = parse_cohort_csv(cohort_file)
+    if marks_file is None or result.file_errors:
+        return result
+    marks = parse_marks_csv(marks_file)
+    for problem in marks.file_errors:
+        result.file_errors.append(replace(problem, message=f'Marks file: {problem.message}'))
+    for problem in marks.bad_rows:
+        result.warnings.append(replace(problem, message=f'Marks file: {problem.message} This mark was not used.'))
+    if not marks.file_errors:
+        apply_marks(result, marks)
+    return result
