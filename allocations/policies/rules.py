@@ -101,3 +101,35 @@ class GenderRule(Rule):
         if self._cohort_counts is None:
             return True
         return self._cohort_counts.get(gender, 0) > 1
+
+
+class AttainmentSpreadRule(Rule):
+    """Each team's c-scores sit close together: the gap from highest to lowest is kept small.
+
+    This rule is soft only, because almost every team has some gap, so it is minimised rather
+    than met. Students with no c-score (None) are skipped, never treated as 0, and a team with
+    fewer than two scored students is never flagged. The amount is the gap itself, weighted by
+    priority like every other soft rule.
+    """
+
+    key = 'attainment'
+    label = 'Attainment spread'
+
+    def __init__(self, hard: bool = False, priority: int = 2):
+        if hard:
+            raise ValueError('The attainment spread rule can only be soft.')
+        super().__init__(hard, priority)
+
+    def check_team(self, name: str, members: list[StudentView]) -> list[Violation]:
+        scores = sorted(member.c_score for member in members if member.c_score is not None)
+        if len(scores) < 2:
+            return []
+        lowest, highest = scores[0], scores[-1]
+        width = highest - lowest
+        if width == 0:
+            return []
+        return [self.violation(
+            name,
+            f'{name} has a mark range of {width} ({lowest} to {highest}).',
+            width,
+        )]
