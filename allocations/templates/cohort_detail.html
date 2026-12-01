@@ -5,6 +5,7 @@
   <p><a href="{% url 'project_detail' cohort.project.id %}">Back to {{ cohort.project.name }}</a></p>
   <h1>{{ cohort.original_filename }}</h1>
   <p>Uploaded {{ cohort.uploaded_at|date:"j M Y, H:i" }} · {{ page.paginator.count }} student{{ page.paginator.count|pluralize }}</p>
+  <p><a class="text-danger" href="{% url 'cohort_delete' cohort.id %}">Delete cohort</a></p>
   {% if upload.bad_rows %}
     <div class="alert alert-warning">
       <p>These rows were skipped. Fix them and upload the file again to add them:</p>

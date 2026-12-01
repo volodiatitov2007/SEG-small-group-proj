@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <h1>Delete cohort</h1>
+  {% if run_count %}
+    <div class="alert alert-warning">
+      {{ cohort.original_filename }} is used by {{ run_count }} allocation run{{ run_count|pluralize }}, so it can't be deleted on its own. Deleting the project removes the cohort together with its runs.
+    </div>
+    <a class="btn btn-secondary" href="{% url 'cohort_detail' cohort.id %}">Back to the cohort</a>
+  {% else %}
+    <p>Are you sure you want to delete {{ cohort.original_filename }} and its {{ student_count }} student{{ student_count|pluralize }}? This cannot be undone.</p>
+    <form method="post" action="{% url 'cohort_delete' cohort.id %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-danger">Delete</button>
+      <a class="btn btn-secondary" href="{% url 'cohort_detail' cohort.id %}">Cancel</a>
+    </form>
+  {% endif %}
+{% endblock %}
