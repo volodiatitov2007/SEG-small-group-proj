@@ -116,9 +116,25 @@ class AttainmentSpreadRuleSettingsTestCase(SimpleTestCase):
         with self.assertRaises(ValueError):
             AttainmentSpreadRule(priority=4)
 
-    def test_to_dict_has_no_extra_settings(self):
+    def test_to_dict_includes_the_largest_mark_range(self):
         self.assertEqual(
-            AttainmentSpreadRule(priority=3).to_dict(), {'key': 'attainment', 'hard': False, 'priority': 3},
+            AttainmentSpreadRule(priority=3, max_range=30).to_dict(),
+            {'key': 'attainment', 'hard': False, 'priority': 3, 'max_range': 30},
+        )
+
+    def test_rule_saved_before_the_largest_mark_range_existed_still_loads_with_zero(self):
+        rule = rule_from_dict({'key': 'attainment', 'hard': False, 'priority': 2})
+        self.assertEqual(rule.max_range, 0)
+
+    def test_largest_mark_range_must_be_from_0_to_100(self):
+        for max_range in (-1, 101):
+            with self.assertRaisesMessage(ValueError, 'The largest mark range must be from 0 to 100.'):
+                AttainmentSpreadRule(max_range=max_range)
+
+    def test_describe_names_the_largest_mark_range(self):
+        self.assertEqual(
+            AttainmentSpreadRule(max_range=30).describe(),
+            'Attainment spread, mark range up to 30 (soft, priority 2)',
         )
 
     def test_round_trip_through_json_gives_equal_rule(self):
@@ -160,3 +176,37 @@ class AttainmentSpreadAllocationTestCase(SimpleTestCase):
         result = allocate(students, rules)
         self.assertEqual(result.status, OK)
         self.assertLess(result.duration_seconds, 30)
+
+
+class AttainmentSpreadLimitTestCase(SimpleTestCase):
+    """Tests of AttainmentSpreadRule when staff set the largest mark range."""
+
+    def setUp(self):
+        self.rule = AttainmentSpreadRule(max_range=30)
+
+    def check(self, *c_scores):
+        return self.rule.check_team('Team 1', team(*c_scores))
+
+    def test_team_under_the_limit_is_not_flagged(self):
+        self.assertEqual(self.check(40, 55, 60), [])
+
+    def test_team_exactly_at_the_limit_is_not_flagged(self):
+        self.assertEqual(self.check(40, 70), [])
+
+    def test_team_over_the_limit_is_flagged_with_the_limit_in_the_message(self):
+        [violation] = self.check(40, 52, 82)
+        self.assertEqual(violation.message, 'Team 1 has a mark range of 42 (40 to 82), over the limit of 30.')
+
+    def test_amount_is_the_part_over_the_limit_divided_by_ten(self):
+        [violation] = self.check(40, 82)
+        self.assertAlmostEqual(violation.amount, 1.2)
+
+    def test_students_with_no_c_score_are_still_skipped(self):
+        self.assertEqual(self.check(None, 10, None, 35), [])
+
+    def test_allocator_finds_teams_all_under_the_limit_when_it_can(self):
+        students = team(10, 90, 12, 88, 14, 86, 16, 84)
+        rules = [TeamSizeRule(4, 4), AttainmentSpreadRule(max_range=10)]
+        result = allocate(students, rules, seed=0, max_steps=500)
+        self.assertEqual(result.status, OK)
+        self.assertEqual(evaluate(rules, result.teams), [])
