@@ -14,8 +14,8 @@ def uploaded_file(name):
 class CohortUploadFormTestCase(SimpleTestCase):
     """Tests of the form used to upload a cohort CSV file."""
 
-    def test_form_has_one_file_field(self):
-        self.assertEqual(list(CohortUploadForm().fields), ['file'])
+    def test_form_has_a_registrations_and_a_marks_file_field(self):
+        self.assertEqual(list(CohortUploadForm().fields), ['file', 'marks_file'])
 
     def test_csv_file_is_valid(self):
         form = CohortUploadForm(data={}, files={'file': uploaded_file('cohort.csv')})
@@ -34,3 +34,14 @@ class CohortUploadFormTestCase(SimpleTestCase):
         form = CohortUploadForm(data={}, files={})
         self.assertFalse(form.is_valid())
         self.assertIn('This field is required.', form.errors['file'])
+
+    def test_marks_file_is_optional(self):
+        form = CohortUploadForm(data={}, files={'file': uploaded_file('cohort.csv')})
+        self.assertTrue(form.is_valid())
+        self.assertIsNone(form.cleaned_data['marks_file'])
+
+    def test_marks_file_that_is_not_csv_is_rejected(self):
+        files = {'file': uploaded_file('cohort.csv'), 'marks_file': uploaded_file('marks.xlsx')}
+        form = CohortUploadForm(data={}, files=files)
+        self.assertFalse(form.is_valid())
+        self.assertIn('Please upload a .csv file.', form.errors['marks_file'])

@@ -14,6 +14,26 @@
       </ul>
     </div>
   {% endif %}
+  {% if upload.missing_c_scores %}
+    <div class="alert alert-warning">
+      <p>{{ upload.missing_c_scores|length }} student{{ upload.missing_c_scores|length|pluralize }} {{ upload.missing_c_scores|length|pluralize:"has,have" }} no c-score. Add them to the marks file and upload both files again:</p>
+      <ul class="mb-0">
+        {% for student in upload.missing_c_scores %}
+          <li>{{ student }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  {% if upload.marks_only %}
+    <details class="mb-3">
+      <summary>{{ upload.marks_only|length }} student{{ upload.marks_only|length|pluralize }} in the marks file {{ upload.marks_only|length|pluralize:"is,are" }} not registered, so not imported</summary>
+      <ul>
+        {% for email in upload.marks_only %}
+          <li>{{ email }}</li>
+        {% endfor %}
+      </ul>
+    </details>
+  {% endif %}
   {% if upload.warnings %}
     <details class="mb-3">
       <summary>{{ upload.warnings|length }} warning{{ upload.warnings|length|pluralize }}</summary>
