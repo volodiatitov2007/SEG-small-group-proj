@@ -97,6 +97,15 @@ class ResultsViewsTestCase(TestCase):
         self.assertContains(response, 'Team size: Min size 4, Max size 5 (hard, high priority)')
         self.assertNotContains(response, "{'key': 'team_size'")
 
+    def test_run_detail_describes_the_selected_same_attribute(self):
+        self.run.policy_snapshot = {'rules': [{
+            'key': 'same_attribute', 'attribute': 'schedule', 'hard': False, 'priority': 2,
+        }]}
+        self.run.save(update_fields=['policy_snapshot'])
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse('run_detail', args=[self.run.pk]))
+        self.assertContains(response, 'Same attribute: Schedule (soft, medium priority)')
+
     def test_run_detail_shows_teams_counts_and_rule_violations(self):
         self.client.force_login(self.owner)
         response = self.client.get(reverse('run_detail', args=[self.run.pk]))

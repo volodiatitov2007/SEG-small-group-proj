@@ -7,7 +7,7 @@ from django.contrib.auth.forms import (
 )
 
 from .models import Project, User
-from .policies import AttainmentSpreadRule, EthnicityRule, GenderRule, TeamSizeRule, rule_from_dict
+from .policies import AttainmentSpreadRule, EthnicityRule, GenderRule, SameAttributeRule, TeamSizeRule, rule_from_dict
 from .policies.evaluator import team_size_problem
 
 
@@ -27,7 +27,7 @@ PRIORITY_CHOICES = [(1, '1 (high)'), (2, '2 (medium)'), (3, '3 (low)')]
 
 
 class PolicyForm(BootstrapFormMixin, forms.Form):
-    """Form to create or edit a policy: team size, plus optional gender, ethnicity and attainment rules."""
+    """Form to create or edit a policy with team size and optional attribute rules."""
 
     name = forms.CharField(max_length=100)
     min_size = forms.IntegerField(label='Smallest team size', min_value=1, initial=4)
@@ -68,20 +68,39 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
         help_text='Only teams whose gap between highest and lowest c-score is over this are shown as unmet. '
                   'Leave it empty for 30; 0 flags every team with any gap.',
     )
+    use_same_attribute_rule = forms.BooleanField(
+        label='Use the same-attribute rule',
+        required=False,
+        help_text='Avoid leaving a student as the only team member with a value shared by another student.',
+    )
+    same_attribute = forms.ChoiceField(label='Attribute', required=False)
+    same_attribute_priority = forms.TypedChoiceField(
+        label='Same-attribute rule priority', choices=PRIORITY_CHOICES, coerce=int, initial=2,
+        required=False, empty_value=2,
+    )
+
+    FIXED_COLUMNS = {'first_name', 'last_name', 'email', 'gender', 'ethnicity', 'c-score'}
 
     def __init__(self, *args, project, policy=None, **kwargs):
         self.project = project
         self.policy = policy
         self.unreadable_rules = []
+        same_attribute_choices = self._same_attribute_choices()
         if policy is not None and 'initial' not in kwargs:
             kwargs['initial'] = self._initial_from(policy)
         super().__init__(*args, **kwargs)
+        self.fields['same_attribute'].choices = same_attribute_choices
+        if not same_attribute_choices:
+            self.fields['same_attribute'].choices = [('', 'No extra attributes in the latest cohort')]
+            self.fields['use_same_attribute_rule'].disabled = True
+            self.fields['use_same_attribute_rule'].help_text = 'Upload a cohort with an extra attribute column to use this rule.'
 
     def _initial_from(self, policy):
         """Fill the fields from a saved policy, noting any stored rule that cannot be read."""
         initial = {
             'name': policy.name, 'use_gender_rule': False, 'use_ethnicity_rule': False,
             'use_attainment_rule': False,
+            'use_same_attribute_rule': False,
         }
         for data in policy.rules:
             try:
@@ -101,7 +120,35 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
                     attainment_priority=rule.priority,
                     attainment_max_range=rule.max_range,
                 )
+            elif isinstance(rule, SameAttributeRule):
+                initial.update(
+                    use_same_attribute_rule=True,
+                    same_attribute=rule.attribute,
+                    same_attribute_priority=rule.priority,
+                )
         return initial
+
+    def _same_attribute_choices(self):
+        """Offer imported extra columns, retaining a saved selection while editing a policy."""
+        cohort = self.project.cohorts.order_by('-uploaded_at', '-pk').first()
+        attributes = []
+        if cohort is not None:
+            attributes = [
+                column for column in cohort.columns
+                if column not in self.FIXED_COLUMNS
+            ]
+        if self.policy is not None:
+            for data in self.policy.rules:
+                try:
+                    rule = rule_from_dict(data)
+                except (ValueError, TypeError, AttributeError):
+                    continue
+                if isinstance(rule, SameAttributeRule) and rule.attribute not in attributes:
+                    attributes.append(rule.attribute)
+        return [('', 'Select an attribute')] + [
+            (attribute, attribute.replace('_', ' ').capitalize())
+            for attribute in attributes
+        ] if attributes else []
 
     def clean_name(self):
         name = self.cleaned_data['name']
@@ -126,6 +173,8 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
             problem = self._attainment_problem()
             if problem:
                 self.add_error('use_attainment_rule', problem)
+        if cleaned_data.get('use_same_attribute_rule') and not cleaned_data.get('same_attribute'):
+            self.add_error('same_attribute', 'Choose an attribute for this rule.')
         return cleaned_data
 
     def _latest_cohort(self):
@@ -167,6 +216,8 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
             rules.append(AttainmentSpreadRule(
                 priority=data['attainment_priority'], max_range=30 if max_range is None else max_range,
             ))
+        if data['use_same_attribute_rule']:
+            rules.append(SameAttributeRule(data['same_attribute'], priority=data['same_attribute_priority']))
         return rules
 
     def save(self):

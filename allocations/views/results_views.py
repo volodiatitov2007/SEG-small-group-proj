@@ -59,8 +59,11 @@ def _policy_rule_line(rule):
             if name not in {'key', 'rule', 'hard', 'priority'}
         }
     description = f'{_humanize(key)}'
+    if key == 'same_attribute' and 'attribute' in details:
+        description += ': ' + _humanize(details.pop('attribute'))
     if details:
-        description += ': ' + ', '.join(
+        separator = ', ' if key == 'same_attribute' else ': '
+        description += separator + ', '.join(
             f'{_humanize(name)} {_policy_value(value)}'
             for name, value in details.items()
         )

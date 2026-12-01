@@ -2,7 +2,7 @@ import json
 
 from django.test import SimpleTestCase
 
-from allocations.policies import RULES, Rule, TeamSizeRule, rule_from_dict
+from allocations.policies import RULES, Rule, SameAttributeRule, TeamSizeRule, rule_from_dict
 
 
 class RuleSerialisationTestCase(SimpleTestCase):
@@ -14,6 +14,18 @@ class RuleSerialisationTestCase(SimpleTestCase):
             rule.to_dict(),
             {'key': 'team_size', 'hard': False, 'priority': 2, 'min_size': 4, 'max_size': 5},
         )
+
+    def test_same_attribute_rule_to_dict(self):
+        rule = SameAttributeRule('schedule', hard=False, priority=2)
+        self.assertEqual(rule.to_dict(), {
+            'key': 'same_attribute', 'hard': False, 'priority': 2, 'attribute': 'schedule',
+        })
+
+    def test_same_attribute_rule_round_trips_through_json(self):
+        rule = SameAttributeRule('schedule', priority=3)
+        restored = rule_from_dict(json.loads(json.dumps(rule.to_dict())))
+        self.assertEqual(restored, rule)
+        self.assertIsInstance(restored, SameAttributeRule)
 
     def test_round_trip_through_json_gives_equal_rule(self):
         rule = TeamSizeRule(3, 6, hard=True, priority=1)
@@ -27,8 +39,11 @@ class RuleSerialisationTestCase(SimpleTestCase):
     def test_registry_contains_team_size(self):
         self.assertIs(RULES['team_size'], TeamSizeRule)
 
+    def test_registry_contains_same_attribute(self):
+        self.assertIs(RULES['same_attribute'], SameAttributeRule)
+
     def test_unknown_key_is_rejected_with_a_clear_message(self):
-        message = "Unknown rule 'nonsense'. Known rules: attainment, ethnicity, gender, team_size."
+        message = "Unknown rule 'nonsense'. Known rules: attainment, ethnicity, gender, same_attribute, team_size."
         with self.assertRaisesMessage(ValueError, message):
             rule_from_dict({'key': 'nonsense'})
 

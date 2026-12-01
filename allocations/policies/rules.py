@@ -201,3 +201,60 @@ class AttainmentSpreadRule(Rule):
         if self.max_range:
             message += f', over the limit of {self.max_range}'
         return [self.violation(name, f'{message}.', (width - self.max_range) / 10)]
+
+
+class SameAttributeRule(Rule):
+    """Avoid leaving a student as the only team member with a given extra-field value."""
+
+    key = 'same_attribute'
+
+    def __init__(self, attribute: str, hard: bool = False, priority: int = 1):
+        super().__init__(hard, priority)
+        if not isinstance(attribute, str) or not attribute.strip():
+            raise ValueError('Choose an attribute for the same-attribute rule.')
+        self.attribute = attribute.strip()
+        self._cohort_counts = None
+
+    @property
+    def label(self) -> str:
+        return f'Same attribute: {self.attribute.replace("_", " ").capitalize()}'
+
+    def params(self) -> dict:
+        return {'attribute': self.attribute}
+
+    def prepare(self, students: list[StudentView]) -> None:
+        """Count nonblank values for this attribute in the whole cohort."""
+        counts = {}
+        for student in students:
+            value = self._value(student)
+            if value is not None:
+                counts[value] = counts.get(value, 0) + 1
+        self._cohort_counts = counts
+
+    def check_team(self, name: str, members: list[StudentView]) -> list[Violation]:
+        by_value = {}
+        for member in members:
+            value = self._value(member)
+            if value is not None:
+                by_value.setdefault(value, []).append(member)
+
+        problems = []
+        for value, students in sorted(by_value.items()):
+            if len(students) == 1 and self._can_be_paired(value):
+                problems.append(f'only one student with {self.attribute} "{value}" ({students[0].name})')
+        if not problems:
+            return []
+        return [self.violation(name, f'{name} has {" and ".join(problems)}.', len(problems))]
+
+    def _value(self, student: StudentView) -> str | None:
+        value = student.extra.get(self.attribute)
+        if value is None:
+            return None
+        value = str(value).strip()
+        return value or None
+
+    def _can_be_paired(self, value: str) -> bool:
+        """Only flag a singleton when the cohort contains another student with that value."""
+        if self._cohort_counts is None:
+            return True
+        return self._cohort_counts.get(value, 0) > 1
