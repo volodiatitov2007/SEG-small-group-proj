@@ -7,7 +7,7 @@ from django.contrib.auth.forms import (
 )
 
 from .models import Project, User
-from .policies import EthnicityRule, GenderRule, TeamSizeRule, rule_from_dict
+from .policies import AttainmentSpreadRule, EthnicityRule, GenderRule, TeamSizeRule, rule_from_dict
 from .policies.evaluator import team_size_problem
 
 
@@ -27,7 +27,7 @@ PRIORITY_CHOICES = [(1, '1 (high)'), (2, '2 (medium)'), (3, '3 (low)')]
 
 
 class PolicyForm(BootstrapFormMixin, forms.Form):
-    """Form to create or edit a policy: a team size rule, plus optional gender and ethnicity rules."""
+    """Form to create or edit a policy: team size, plus optional gender, ethnicity and attainment rules."""
 
     name = forms.CharField(max_length=100)
     min_size = forms.IntegerField(label='Smallest team size', min_value=1, initial=4)
@@ -49,6 +49,16 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
     ethnicity_priority = forms.TypedChoiceField(
         label='Ethnicity rule priority', choices=PRIORITY_CHOICES, coerce=int, initial=2, required=False, empty_value=2,
     )
+    use_attainment_rule = forms.BooleanField(
+        label='Use the attainment spread rule',
+        required=False,
+        help_text='Keep the gap between the highest and lowest c-score in each team small. '
+                  'Students with no c-score are skipped.',
+    )
+    attainment_priority = forms.TypedChoiceField(
+        label='Attainment rule priority', choices=PRIORITY_CHOICES, coerce=int, initial=2,
+        required=False, empty_value=2,
+    )
 
     def __init__(self, *args, project, policy=None, **kwargs):
         self.project = project
@@ -60,7 +70,10 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
 
     def _initial_from(self, policy):
         """Fill the fields from a saved policy, noting any stored rule that cannot be read."""
-        initial = {'name': policy.name, 'use_gender_rule': False, 'use_ethnicity_rule': False}
+        initial = {
+            'name': policy.name, 'use_gender_rule': False, 'use_ethnicity_rule': False,
+            'use_attainment_rule': False,
+        }
         for data in policy.rules:
             try:
                 rule = rule_from_dict(data)
@@ -73,6 +86,8 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
                 initial.update(use_gender_rule=True, gender_priority=rule.priority)
             elif isinstance(rule, EthnicityRule):
                 initial.update(use_ethnicity_rule=True, ethnicity_priority=rule.priority)
+            elif isinstance(rule, AttainmentSpreadRule):
+                initial.update(use_attainment_rule=True, attainment_priority=rule.priority)
         return initial
 
     def clean_name(self):
@@ -94,11 +109,28 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
                 problem = self._latest_cohort_problem(min_size, max_size)
                 if problem:
                     self.add_error('max_size', problem)
+        if cleaned_data.get('use_attainment_rule'):
+            problem = self._attainment_problem()
+            if problem:
+                self.add_error('use_attainment_rule', problem)
         return cleaned_data
+
+    def _latest_cohort(self):
+        return self.project.cohorts.order_by('-uploaded_at', '-pk').first()
+
+    def _attainment_problem(self):
+        """Explain why the attainment rule cannot be used on the latest cohort, or return None."""
+        cohort = self._latest_cohort()
+        if cohort is None or not cohort.students.exists():
+            return None
+        if cohort.students.filter(c_score__isnull=False).exists():
+            return None
+        return (f'No student in the latest cohort, {cohort.original_filename}, has a c-score, '
+                'so the attainment rule cannot be used.')
 
     def _latest_cohort_problem(self, min_size, max_size):
         """Explain why the latest cohort cannot be split into teams of this size, or return None."""
-        cohort = self.project.cohorts.order_by('-uploaded_at', '-pk').first()
+        cohort = self._latest_cohort()
         if cohort is None:
             return None
         student_count = cohort.students.count()
@@ -117,6 +149,8 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
             rules.append(GenderRule(priority=data['gender_priority']))
         if data['use_ethnicity_rule']:
             rules.append(EthnicityRule(priority=data['ethnicity_priority']))
+        if data['use_attainment_rule']:
+            rules.append(AttainmentSpreadRule(priority=data['attainment_priority']))
         return rules
 
     def save(self):

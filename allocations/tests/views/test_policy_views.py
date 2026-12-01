@@ -2,7 +2,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from allocations.models import Policy, Project
-from allocations.policies import GenderRule, TeamSizeRule
+from allocations.policies import AttainmentSpreadRule, GenderRule, TeamSizeRule
 from allocations.tests.helpers import PASSWORD, create_user, log_in_url_for, messages_in
 
 
@@ -84,6 +84,14 @@ class PolicyViewsTestCase(TestCase):
         self.assertEqual(policy.project, self.project)
         self.assertEqual(policy.rules, [TeamSizeRule(3, 4).to_dict(), GenderRule(priority=2).to_dict()])
         self.assertIn('Policy Small teams has been saved.', messages_in(response))
+
+    def test_create_with_the_attainment_rule_lists_it_on_the_policy_page(self):
+        self.log_in(self.owner)
+        data = {**self.data, 'use_attainment_rule': 'on', 'attainment_priority': 3}
+        response = self.client.post(self.create_url, data, follow=True)
+        saved_rules = Policy.objects.get(name='Small teams').rules
+        self.assertEqual(saved_rules[-1], AttainmentSpreadRule(priority=3).to_dict())
+        self.assertContains(response, 'Attainment spread (soft, priority 3)')
 
     def test_invalid_create_shows_the_errors_and_saves_nothing(self):
         self.log_in(self.owner)

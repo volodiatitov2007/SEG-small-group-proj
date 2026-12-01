@@ -2,7 +2,7 @@ from django.test import TestCase
 
 from allocations.forms import PolicyForm
 from allocations.models import Cohort, Policy, Project, Student
-from allocations.policies import EthnicityRule, GenderRule, TeamSizeRule
+from allocations.policies import AttainmentSpreadRule, EthnicityRule, GenderRule, TeamSizeRule
 from allocations.tests.helpers import create_user
 
 
@@ -96,6 +96,7 @@ class PolicyFormEditTestCase(TestCase):
         self.assertEqual(form.initial, {
             'name': 'Reference', 'min_size': 3, 'max_size': 6, 'use_gender_rule': True, 'gender_priority': 3,
             'use_ethnicity_rule': False,
+            'use_attainment_rule': False,
         })
 
     def test_gender_rule_starts_unticked_when_the_policy_has_none(self):
@@ -177,3 +178,93 @@ class PolicyFormCohortSizeTestCase(TestCase):
     def test_a_cohort_with_no_students_is_not_checked(self):
         self.add_cohort('empty.csv', 0)
         self.assertTrue(self.form(min_size=400, max_size=500).is_valid())
+
+
+class PolicyFormAttainmentTestCase(TestCase):
+    """Tests of the attainment spread rule in the policy form."""
+
+    def setUp(self):
+        self.project = Project.objects.create(name='SEG 2026', owner=create_user())
+        self.data = {
+            'name': 'Reference', 'min_size': 4, 'max_size': 5,
+            'use_gender_rule': True, 'gender_priority': 1,
+            'use_attainment_rule': True, 'attainment_priority': 2,
+        }
+
+    def form(self, policy=None, **changes):
+        return PolicyForm({**self.data, **changes}, project=self.project, policy=policy)
+
+    def add_cohort(self, filename, c_scores):
+        cohort = Cohort.objects.create(project=self.project, original_filename=filename)
+        Student.objects.bulk_create(
+            Student(
+                cohort=cohort, first_name='Student', last_name=str(number), email=f's{number}@example.com',
+                c_score=c_score,
+            )
+            for number, c_score in enumerate(c_scores)
+        )
+
+    def test_ticked_attainment_rule_is_added_with_its_priority(self):
+        form = self.form(attainment_priority=3)
+        self.assertTrue(form.is_valid())
+        self.assertEqual(
+            form.build_rules(), [TeamSizeRule(4, 5), GenderRule(priority=1), AttainmentSpreadRule(priority=3)],
+        )
+
+    def test_unticked_attainment_rule_is_left_out(self):
+        form = self.form(use_attainment_rule='')
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.build_rules(), [TeamSizeRule(4, 5), GenderRule(priority=1)])
+
+    def test_attainment_rule_is_unticked_on_a_new_form(self):
+        self.assertFalse(PolicyForm(project=self.project).fields['use_attainment_rule'].initial)
+
+    def test_saved_attainment_rule_round_trips_through_the_policy(self):
+        form = self.form()
+        form.is_valid()
+        policy = form.save()
+        saved_rules = Policy.objects.get(pk=policy.pk).rules
+        self.assertIn({'key': 'attainment', 'hard': False, 'priority': 2}, saved_rules)
+
+    def test_editing_starts_with_the_saved_attainment_rule(self):
+        policy = Policy.objects.create(
+            project=self.project, name='Reference',
+            rules=[TeamSizeRule(4, 5).to_dict(), AttainmentSpreadRule(priority=3).to_dict()],
+        )
+        initial = PolicyForm(project=self.project, policy=policy).initial
+        self.assertTrue(initial['use_attainment_rule'])
+        self.assertEqual(initial['attainment_priority'], 3)
+
+    def test_unknown_priority_is_rejected(self):
+        self.assertFalse(self.form(attainment_priority=4).is_valid())
+
+    def test_missing_priority_means_medium(self):
+        form = self.form(attainment_priority='')
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.build_rules()[-1], AttainmentSpreadRule(priority=2))
+
+    def test_attainment_rule_is_rejected_when_no_student_in_the_latest_cohort_has_a_c_score(self):
+        self.add_cohort('cohort.csv', [None] * 8)
+        form = self.form()
+        self.assertFalse(form.is_valid())
+        self.assertIn(
+            'No student in the latest cohort, cohort.csv, has a c-score, '
+            'so the attainment rule cannot be used.',
+            form.errors['use_attainment_rule'],
+        )
+
+    def test_policy_without_the_attainment_rule_is_fine_when_nobody_has_a_c_score(self):
+        self.add_cohort('cohort.csv', [None] * 8)
+        self.assertTrue(self.form(use_attainment_rule='').is_valid())
+
+    def test_attainment_rule_is_allowed_when_some_students_have_a_c_score(self):
+        self.add_cohort('cohort.csv', [None, None, 55, None, None, None, None, None])
+        self.assertTrue(self.form().is_valid())
+
+    def test_only_the_latest_cohort_is_checked_for_c_scores(self):
+        self.add_cohort('old.csv', [60] * 8)
+        self.add_cohort('new.csv', [None] * 8)
+        self.assertFalse(self.form().is_valid())
+
+    def test_attainment_rule_is_allowed_before_a_cohort_is_uploaded(self):
+        self.assertTrue(self.form().is_valid())
