@@ -103,6 +103,59 @@ class GenderRule(Rule):
         return self._cohort_counts.get(gender, 0) > 1
 
 
+ETHNICITY_NAMES = {
+    1: 'Asian or Asian British student',
+    2: 'Black, Black British, Caribbean or African student',
+    3: 'student of mixed or multiple ethnic groups',
+    4: 'White student',
+    5: 'student of another ethnic group',
+}
+
+
+class EthnicityRule(Rule):
+    """No student is the only one of their disclosed ethnicity in a team.
+
+    A student is only flagged when a team mate of the same ethnicity is possible, that is when the
+    cohort has at least two students of that ethnicity. Ethnicity 0 (not provided) and None (no
+    ethnicity column) are unknown: those students are skipped, and never count as company for anyone.
+    """
+
+    key = 'ethnicity'
+    label = 'Ethnicity'
+
+    def __init__(self, hard: bool = False, priority: int = 1):
+        super().__init__(hard, priority)
+        self._cohort_counts = None  # set by prepare(); None means the cohort is unknown
+
+    def prepare(self, students: list[StudentView]) -> None:
+        """Count the students of each disclosed ethnicity in the whole cohort."""
+        counts = {}
+        for student in students:
+            if student.ethnicity:
+                counts[student.ethnicity] = counts.get(student.ethnicity, 0) + 1
+        self._cohort_counts = counts
+
+    def check_team(self, name: str, members: list[StudentView]) -> list[Violation]:
+        by_ethnicity = {}
+        for member in members:
+            if member.ethnicity:
+                by_ethnicity.setdefault(member.ethnicity, []).append(member)
+        problems = []
+        for ethnicity, students in sorted(by_ethnicity.items()):
+            if len(students) == 1 and self._can_be_paired(ethnicity):
+                ethnicity_name = ETHNICITY_NAMES.get(ethnicity, f'student of ethnicity {ethnicity}')
+                problems.append(f'only one {ethnicity_name} ({students[0].name})')
+        if not problems:
+            return []
+        return [self.violation(name, f'{name} has {" and ".join(problems)}.', len(problems))]
+
+    def _can_be_paired(self, ethnicity: int) -> bool:
+        """Whether a lone student of this ethnicity could have a team mate of the same ethnicity."""
+        if self._cohort_counts is None:
+            return True
+        return self._cohort_counts.get(ethnicity, 0) > 1
+
+
 class AttainmentSpreadRule(Rule):
     """Each team's c-scores sit close together: the gap from highest to lowest is kept small.
 

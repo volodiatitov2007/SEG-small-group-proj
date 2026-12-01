@@ -2,7 +2,7 @@ from django.test import TestCase
 
 from allocations.forms import PolicyForm
 from allocations.models import Cohort, Policy, Project, Student
-from allocations.policies import AttainmentSpreadRule, GenderRule, TeamSizeRule
+from allocations.policies import AttainmentSpreadRule, EthnicityRule, GenderRule, TeamSizeRule
 from allocations.tests.helpers import create_user
 
 
@@ -31,6 +31,16 @@ class PolicyFormTestCase(TestCase):
         form = self.form(use_gender_rule='')
         form.is_valid()
         self.assertEqual(form.build_rules(), [TeamSizeRule(4, 5)])
+
+    def test_ticked_ethnicity_rule_is_added_with_its_priority(self):
+        form = self.form(use_ethnicity_rule=True, ethnicity_priority=3)
+        form.is_valid()
+        self.assertEqual(form.build_rules(), [TeamSizeRule(4, 5), GenderRule(priority=2), EthnicityRule(priority=3)])
+
+    def test_ethnicity_rule_is_not_used_unless_ticked(self):
+        form = self.form()
+        form.is_valid()
+        self.assertNotIn(EthnicityRule(priority=2), form.build_rules())
 
     def test_save_creates_a_policy_with_saved_rules(self):
         form = self.form()
@@ -85,6 +95,7 @@ class PolicyFormEditTestCase(TestCase):
         form = PolicyForm(project=self.project, policy=self.policy)
         self.assertEqual(form.initial, {
             'name': 'Reference', 'min_size': 3, 'max_size': 6, 'use_gender_rule': True, 'gender_priority': 3,
+            'use_ethnicity_rule': False,
             'use_attainment_rule': False,
         })
 
@@ -92,6 +103,12 @@ class PolicyFormEditTestCase(TestCase):
         self.policy.rules = [TeamSizeRule(4, 5).to_dict()]
         form = PolicyForm(project=self.project, policy=self.policy)
         self.assertFalse(form.initial['use_gender_rule'])
+
+    def test_ethnicity_rule_starts_ticked_with_its_saved_priority(self):
+        self.policy.rules = [TeamSizeRule(4, 5).to_dict(), EthnicityRule(priority=1).to_dict()]
+        form = PolicyForm(project=self.project, policy=self.policy)
+        self.assertTrue(form.initial['use_ethnicity_rule'])
+        self.assertEqual(form.initial['ethnicity_priority'], 1)
 
     def test_unknown_saved_rule_is_listed_not_raised(self):
         self.policy.rules = [TeamSizeRule(4, 5).to_dict(), {'key': 'old_rule'}]
