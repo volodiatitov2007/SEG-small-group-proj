@@ -3,6 +3,17 @@
   <h1>{{ project.name }}</h1>
   <p><a class="btn btn-outline-secondary btn-sm" href="{% url 'policy_list' project.id %}">Allocation policies</a></p>
   {% if project.description %}<p>{{ project.description }}</p>{% endif %}
+  <h2 class="h4 mt-4">Cohorts</h2>
+  <p><a class="btn btn-primary" href="{% url 'cohort_upload' project.id %}">Upload cohort</a></p>
+  {% with cohorts=project.cohorts.all|dictsortreversed:"uploaded_at" %}
+    {% if cohorts %}
+      <ul>
+        {% for cohort in cohorts %}
+          <li><a href="{% url 'cohort_detail' cohort.id %}">{{ cohort.original_filename }}</a>, uploaded {{ cohort.uploaded_at|date:"j M Y, H:i" }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  {% endwith %}
   {% with policies=project.policies.all %}
     {% if policies %}
       <form method="post" action="{% url 'run_allocation' project.id %}" class="row g-2 align-items-end">

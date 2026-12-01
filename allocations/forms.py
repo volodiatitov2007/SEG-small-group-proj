@@ -7,7 +7,7 @@ from django.contrib.auth.forms import (
 )
 
 from .models import Project, User
-from .policies import GenderRule, TeamSizeRule, rule_from_dict
+from .policies import EthnicityRule, GenderRule, TeamSizeRule, rule_from_dict
 from .policies.evaluator import team_size_problem
 
 
@@ -27,7 +27,7 @@ PRIORITY_CHOICES = [(1, '1 (high)'), (2, '2 (medium)'), (3, '3 (low)')]
 
 
 class PolicyForm(BootstrapFormMixin, forms.Form):
-    """Form to create or edit a policy: a team size rule, plus an optional gender rule."""
+    """Form to create or edit a policy: a team size rule, plus optional gender and ethnicity rules."""
 
     name = forms.CharField(max_length=100)
     min_size = forms.IntegerField(label='Smallest team size', min_value=1, initial=4)
@@ -41,6 +41,14 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
     gender_priority = forms.TypedChoiceField(
         label='Gender rule priority', choices=PRIORITY_CHOICES, coerce=int, initial=1,
     )
+    use_ethnicity_rule = forms.BooleanField(
+        label='Use the ethnicity rule',
+        required=False,
+        help_text='Avoid a student being the only one of their disclosed ethnicity in a team.',
+    )
+    ethnicity_priority = forms.TypedChoiceField(
+        label='Ethnicity rule priority', choices=PRIORITY_CHOICES, coerce=int, initial=2, required=False, empty_value=2,
+    )
 
     def __init__(self, *args, project, policy=None, **kwargs):
         self.project = project
@@ -52,7 +60,7 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
 
     def _initial_from(self, policy):
         """Fill the fields from a saved policy, noting any stored rule that cannot be read."""
-        initial = {'name': policy.name, 'use_gender_rule': False}
+        initial = {'name': policy.name, 'use_gender_rule': False, 'use_ethnicity_rule': False}
         for data in policy.rules:
             try:
                 rule = rule_from_dict(data)
@@ -63,6 +71,8 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
                 initial.update(min_size=rule.min_size, max_size=rule.max_size)
             elif isinstance(rule, GenderRule):
                 initial.update(use_gender_rule=True, gender_priority=rule.priority)
+            elif isinstance(rule, EthnicityRule):
+                initial.update(use_ethnicity_rule=True, ethnicity_priority=rule.priority)
         return initial
 
     def clean_name(self):
@@ -105,6 +115,8 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
         rules = [TeamSizeRule(data['min_size'], data['max_size'])]
         if data['use_gender_rule']:
             rules.append(GenderRule(priority=data['gender_priority']))
+        if data['use_ethnicity_rule']:
+            rules.append(EthnicityRule(priority=data['ethnicity_priority']))
         return rules
 
     def save(self):
@@ -178,6 +190,19 @@ class UserUpdateForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = User
         fields = ['username', 'first_name', 'last_name', 'email', 'is_superuser']
+
+
+class CohortUploadForm(BootstrapFormMixin, forms.Form):
+    """Form to upload a cohort CSV file."""
+
+    file = forms.FileField(label='Cohort CSV file', widget=forms.FileInput(attrs={'accept': '.csv'}))
+
+    def clean_file(self):
+        """Only accept files whose name ends in .csv."""
+        file = self.cleaned_data['file']
+        if not file.name.lower().endswith('.csv'):
+            raise forms.ValidationError('Please upload a .csv file.')
+        return file
 
 
 class ProjectForm(BootstrapFormMixin, forms.ModelForm):
