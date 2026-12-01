@@ -167,3 +167,8 @@ class DashboardViewTestCase(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, 'Welcome, John')
         self.assertContains(response, 'johndoe')
+
+    def test_dashboard_links_to_the_projects(self):
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertContains(response, f'class="btn btn-primary" href="{reverse("project_list")}"')
