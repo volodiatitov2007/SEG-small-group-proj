@@ -3,7 +3,10 @@ import json
 from django.test import SimpleTestCase
 
 from allocations.allocator import OK, allocate
-from allocations.policies import AttainmentSpreadRule, StudentView, TeamSizeRule, describe_rules, rule_from_dict
+from allocations.policies import (
+    AttainmentSpreadRule, GenderRule, StudentView, TeamSizeRule, describe_rules, rule_from_dict,
+)
+from allocations.policies.rules import MAN, WOMAN
 from allocations.policies.evaluator import evaluate, soft_cost
 
 
@@ -32,9 +35,9 @@ class AttainmentSpreadRuleTestCase(SimpleTestCase):
         self.assertEqual(violation.rule, 'attainment')
         self.assertFalse(violation.hard)
 
-    def test_amount_is_the_range(self):
+    def test_amount_is_the_range_divided_by_ten(self):
         [violation] = self.check(52, 86)
-        self.assertEqual(violation.amount, 34)
+        self.assertAlmostEqual(violation.amount, 3.4)
 
     def test_order_of_students_does_not_matter(self):
         [violation] = self.check(86, 52, 70)
@@ -46,7 +49,7 @@ class AttainmentSpreadRuleTestCase(SimpleTestCase):
     def test_range_is_over_the_present_marks_only(self):
         [violation] = self.check(None, 50, None, 70)
         self.assertEqual(violation.message, 'Team 1 has a mark range of 20 (50 to 70).')
-        self.assertEqual(violation.amount, 20)
+        self.assertAlmostEqual(violation.amount, 2)
 
     def test_team_with_one_present_mark_is_not_flagged(self):
         self.assertEqual(self.check(None, 90, None, None), [])
@@ -63,7 +66,7 @@ class AttainmentSpreadRuleTestCase(SimpleTestCase):
 
     def test_widest_possible_range(self):
         [violation] = self.check(0, 100)
-        self.assertEqual(violation.amount, 100)
+        self.assertAlmostEqual(violation.amount, 10)
 
     def test_check_allocation_reports_only_teams_with_a_range(self):
         teams = {'Team 1': team(50, 50), 'Team 2': team(10, 30), 'Team 3': team(None, 80)}
@@ -79,8 +82,18 @@ class AttainmentSpreadPriorityTestCase(SimpleTestCase):
         high = soft_cost([AttainmentSpreadRule(priority=1)], teams)
         low = soft_cost([AttainmentSpreadRule(priority=3)], teams)
         self.assertGreater(high, low)
-        self.assertEqual(high, 20 * 100)
-        self.assertEqual(low, 20 * 1)
+        self.assertAlmostEqual(high, 2 * 100)
+        self.assertAlmostEqual(low, 2 * 1)
+
+    def test_lone_student_under_a_higher_priority_gender_rule_costs_more_than_a_usual_range(self):
+        lone_woman = [
+            StudentView(id=1, name='Ada', gender=WOMAN), StudentView(id=2, name='Bob', gender=MAN),
+            StudentView(id=3, name='Cal', gender=MAN), StudentView(id=4, name='Dan', gender=MAN),
+        ]
+        gender_cost = soft_cost([GenderRule(priority=1)], {'Team 1': lone_woman})
+        for priority in (2, 3):
+            range_cost = soft_cost([AttainmentSpreadRule(priority=priority)], {'Team 1': team(40, 70)})
+            self.assertLess(range_cost, gender_cost)
 
     def test_wider_team_costs_more_at_the_same_priority(self):
         rule = AttainmentSpreadRule()

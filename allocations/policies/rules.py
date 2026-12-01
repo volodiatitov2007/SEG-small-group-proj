@@ -161,8 +161,9 @@ class AttainmentSpreadRule(Rule):
 
     This rule is soft only, because almost every team has some gap, so it is minimised rather
     than met. Students with no c-score (None) are skipped, never treated as 0, and a team with
-    fewer than two scored students is never flagged. The amount is the gap itself, weighted by
-    priority like every other soft rule.
+    fewer than two scored students is never flagged. The amount is the gap divided by 10, so a
+    usual gap of 20-40 marks costs 2-4: at a lower priority it costs less than one lone student
+    under a higher-priority gender or ethnicity rule.
     """
 
     key = 'attainment'
@@ -184,5 +185,5 @@ class AttainmentSpreadRule(Rule):
         return [self.violation(
             name,
             f'{name} has a mark range of {width} ({lowest} to {highest}).',
-            width,
+            width / 10,
         )]
