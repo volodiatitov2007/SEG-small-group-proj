@@ -47,6 +47,11 @@ class CohortDetailViewTestCase(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, reverse('project_detail', args=[self.cohort.project.id]))
 
+    def test_gender_and_ethnicity_are_shown_as_words(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, '<td>Woman</td>', html=True)
+        self.assertContains(response, '<td>White</td>', html=True)
+
     def test_missing_c_score_is_shown_as_a_dash(self):
         Student.objects.filter(email='ada@example.org').update(c_score=None)
         response = self.client.get(self.url)
