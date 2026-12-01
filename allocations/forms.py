@@ -6,6 +6,7 @@ from django.contrib.auth.forms import (
     UserCreationForm,
 )
 
+from .csv_import import CODED_COLUMNS, C_SCORE_COLUMN, REQUIRED_COLUMNS
 from .models import Project, User
 from .policies import AttainmentSpreadRule, EthnicityRule, GenderRule, SameAttributeRule, TeamSizeRule, rule_from_dict
 from .policies.evaluator import team_size_problem
@@ -79,7 +80,7 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
         required=False, empty_value=2,
     )
 
-    FIXED_COLUMNS = {'first_name', 'last_name', 'email', 'gender', 'ethnicity', 'c-score'}
+    FIXED_COLUMNS = set(REQUIRED_COLUMNS) | set(CODED_COLUMNS) | {C_SCORE_COLUMN}
 
     def __init__(self, *args, project, policy=None, **kwargs):
         self.project = project
@@ -145,10 +146,12 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
                     continue
                 if isinstance(rule, SameAttributeRule) and rule.attribute not in attributes:
                     attributes.append(rule.attribute)
+        if not attributes:
+            return []
         return [('', 'Select an attribute')] + [
             (attribute, attribute.replace('_', ' ').capitalize())
             for attribute in attributes
-        ] if attributes else []
+        ]
 
     def clean_name(self):
         name = self.cleaned_data['name']

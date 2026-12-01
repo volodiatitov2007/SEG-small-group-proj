@@ -60,6 +60,7 @@ def _policy_rule_line(rule):
         }
     description = f'{_humanize(key)}'
     if key == 'same_attribute' and 'attribute' in details:
+        # Show the selected column as the rule's subject instead of a generic parameter.
         description += ': ' + _humanize(details.pop('attribute'))
     if details:
         separator = ', ' if key == 'same_attribute' else ': '

@@ -61,6 +61,18 @@ class PolicyFormTestCase(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn('Choose an attribute for this rule.', form.errors['same_attribute'])
 
+    def test_same_attribute_rule_is_disabled_when_latest_cohort_has_no_extra_columns(self):
+        Cohort.objects.create(
+            project=self.project,
+            original_filename='students.csv',
+            columns=['first_name', 'last_name', 'email', 'gender', 'ethnicity', 'c-score'],
+        )
+        form = PolicyForm(project=self.project)
+        self.assertTrue(form.fields['use_same_attribute_rule'].disabled)
+        self.assertEqual(list(form.fields['same_attribute'].choices), [
+            ('', 'No extra attributes in the latest cohort'),
+        ])
+
     def test_same_attribute_rule_is_saved_in_the_policy(self):
         Cohort.objects.create(project=self.project, original_filename='students.csv', columns=['schedule'])
         form = self.form(use_same_attribute_rule=True, same_attribute='schedule')

@@ -204,7 +204,7 @@ class AttainmentSpreadRule(Rule):
 
 
 class SameAttributeRule(Rule):
-    """Avoid leaving a student as the only team member with a given extra-field value."""
+    """Prefer teams where every nonblank value for an extra field is the same."""
 
     key = 'same_attribute'
 
@@ -213,7 +213,6 @@ class SameAttributeRule(Rule):
         if not isinstance(attribute, str) or not attribute.strip():
             raise ValueError('Choose an attribute for the same-attribute rule.')
         self.attribute = attribute.strip()
-        self._cohort_counts = None
 
     @property
     def label(self) -> str:
@@ -222,29 +221,20 @@ class SameAttributeRule(Rule):
     def params(self) -> dict:
         return {'attribute': self.attribute}
 
-    def prepare(self, students: list[StudentView]) -> None:
-        """Count nonblank values for this attribute in the whole cohort."""
-        counts = {}
-        for student in students:
-            value = self._value(student)
-            if value is not None:
-                counts[value] = counts.get(value, 0) + 1
-        self._cohort_counts = counts
-
     def check_team(self, name: str, members: list[StudentView]) -> list[Violation]:
-        by_value = {}
+        values = set()
         for member in members:
             value = self._value(member)
             if value is not None:
-                by_value.setdefault(value, []).append(member)
-
-        problems = []
-        for value, students in sorted(by_value.items()):
-            if len(students) == 1 and self._can_be_paired(value):
-                problems.append(f'only one student with {self.attribute} "{value}" ({students[0].name})')
-        if not problems:
+                values.add(value)
+        penalty = len(values) - 1
+        if penalty <= 0:
             return []
-        return [self.violation(name, f'{name} has {" and ".join(problems)}.', len(problems))]
+        message = (
+            f'{name} has {len(values)} different {self.attribute} values; '
+            'all students in the team should have the same value.'
+        )
+        return [self.violation(name, message, penalty)]
 
     def _value(self, student: StudentView) -> str | None:
         value = student.extra.get(self.attribute)
@@ -252,9 +242,3 @@ class SameAttributeRule(Rule):
             return None
         value = str(value).strip()
         return value or None
-
-    def _can_be_paired(self, value: str) -> bool:
-        """Only flag a singleton when the cohort contains another student with that value."""
-        if self._cohort_counts is None:
-            return True
-        return self._cohort_counts.get(value, 0) > 1
