@@ -31,6 +31,42 @@ class TimeReferenceCommandTestCase(TestCase):
         with self.assertRaisesMessage(CommandError, "Required column 'first_name' is missing"):
             self.run_command('--csv', path)
 
+    def test_default_run_reads_the_two_addendum_files_and_matches_the_marks(self):
+        output = self.run_command()
+        self.assertIn('Students: 300 imported, 0 rows skipped', output)
+        self.assertIn('Marks: 300 students got a mark matched', output)
+
+    def test_explicit_registrations_and_marks_files_are_used(self):
+        registrations = self.write_csv(self.small_cohort)
+        marks = self.write_csv('email,c-score\na@example.org,50\nb@example.org,60\nz@example.org,70\n')
+        output = self.run_command('--registrations', registrations, '--marks', marks)
+        self.assertIn('Students: 4 imported, 0 rows skipped', output)
+        self.assertIn('Marks: 2 students got a mark matched', output)
+
+    def test_csv_option_reads_the_single_file_sample(self):
+        path = self.write_csv(self.small_cohort)
+        output = self.run_command('--csv', path)
+        self.assertIn('Students: 4 imported, 0 rows skipped', output)
+        self.assertIn('Marks: 0 students got a mark matched', output)
+
+    def test_csv_together_with_registrations_or_marks_is_an_error(self):
+        path = self.write_csv(self.small_cohort)
+        with self.assertRaisesMessage(CommandError, 'not both'):
+            self.run_command('--csv', path, '--marks', path)
+        with self.assertRaisesMessage(CommandError, 'not both'):
+            self.run_command('--csv', path, '--registrations', path)
+
+    def test_marks_file_without_required_columns_fails_with_the_importer_message(self):
+        registrations = self.write_csv(self.small_cohort)
+        marks = self.write_csv('name,score\nA,50\n')
+        with self.assertRaisesMessage(CommandError, "Marks file: Required column 'email' is missing"):
+            self.run_command('--registrations', registrations, '--marks', marks)
+
+    small_cohort = (
+        'first_name,last_name,email,gender\n'
+        'A,One,a@example.org,1\nB,Two,b@example.org,2\nC,Three,c@example.org,1\nD,Four,d@example.org,2\n'
+    )
+
     def write_csv(self, text):
         """Write a CSV to a temporary file and return its path."""
         handle = NamedTemporaryFile('w', suffix='.csv', delete=False)
