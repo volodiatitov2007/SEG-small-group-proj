@@ -93,8 +93,8 @@
             <td data-label="Cohort" class="text-break">{{ run.cohort.original_filename }}</td>
             <td data-label="Policy"><div>{% for line in run.policy_lines %}<div>{{ line }}</div>{% empty %}-{% endfor %}</div></td>
             <td data-label="Status"><span class="badge {% if run.status == 'ok' %}badge-ok{% else %}badge-warn{% endif %}">{{ run.get_status_display }}</span></td>
-            <td data-label="Teams" class="text-end">{{ run.team_count }}</td>
-            <td data-label="Students" class="text-end">{{ run.student_count }}</td>
+            <td data-label="Teams" class="text-sm-end">{{ run.team_count }}</td>
+            <td data-label="Students" class="text-sm-end">{{ run.student_count }}</td>
           </tr>{% endfor %}</tbody>
         </table>
       </div>
