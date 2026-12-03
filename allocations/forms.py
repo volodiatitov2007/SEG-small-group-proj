@@ -59,6 +59,15 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
         label='Attainment rule priority', choices=PRIORITY_CHOICES, coerce=int, initial=2,
         required=False, empty_value=2,
     )
+    attainment_max_range = forms.IntegerField(
+        label='Largest mark range before a team is flagged',
+        min_value=0,
+        max_value=100,
+        initial=30,
+        required=False,
+        help_text='Only teams whose gap between highest and lowest c-score is over this are shown as unmet. '
+                  'Leave it empty for 30; 0 flags every team with any gap.',
+    )
 
     def __init__(self, *args, project, policy=None, **kwargs):
         self.project = project
@@ -87,7 +96,11 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
             elif isinstance(rule, EthnicityRule):
                 initial.update(use_ethnicity_rule=True, ethnicity_priority=rule.priority)
             elif isinstance(rule, AttainmentSpreadRule):
-                initial.update(use_attainment_rule=True, attainment_priority=rule.priority)
+                initial.update(
+                    use_attainment_rule=True,
+                    attainment_priority=rule.priority,
+                    attainment_max_range=rule.max_range,
+                )
         return initial
 
     def clean_name(self):
@@ -150,7 +163,10 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
         if data['use_ethnicity_rule']:
             rules.append(EthnicityRule(priority=data['ethnicity_priority']))
         if data['use_attainment_rule']:
-            rules.append(AttainmentSpreadRule(priority=data['attainment_priority']))
+            max_range = data['attainment_max_range']
+            rules.append(AttainmentSpreadRule(
+                priority=data['attainment_priority'], max_range=30 if max_range is None else max_range,
+            ))
         return rules
 
     def save(self):

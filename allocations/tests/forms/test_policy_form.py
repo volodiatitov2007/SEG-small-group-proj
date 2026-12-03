@@ -224,7 +224,7 @@ class PolicyFormAttainmentTestCase(TestCase):
         form.is_valid()
         policy = form.save()
         saved_rules = Policy.objects.get(pk=policy.pk).rules
-        self.assertIn({'key': 'attainment', 'hard': False, 'priority': 2}, saved_rules)
+        self.assertIn({'key': 'attainment', 'hard': False, 'priority': 2, 'max_range': 30}, saved_rules)
 
     def test_editing_starts_with_the_saved_attainment_rule(self):
         policy = Policy.objects.create(
@@ -268,3 +268,36 @@ class PolicyFormAttainmentTestCase(TestCase):
 
     def test_attainment_rule_is_allowed_before_a_cohort_is_uploaded(self):
         self.assertTrue(self.form().is_valid())
+
+    def test_largest_mark_range_is_saved_with_the_attainment_rule(self):
+        form = self.form(attainment_max_range=30)
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.build_rules()[-1], AttainmentSpreadRule(priority=2, max_range=30))
+
+    def test_empty_largest_mark_range_means_the_default_30(self):
+        form = self.form(attainment_max_range='')
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.build_rules()[-1].max_range, 30)
+
+    def test_largest_mark_range_of_zero_is_kept_so_every_gap_is_flagged(self):
+        form = self.form(attainment_max_range=0)
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.build_rules()[-1].max_range, 0)
+
+    def test_largest_mark_range_starts_at_30_on_a_new_form(self):
+        self.assertEqual(PolicyForm(project=self.project).fields['attainment_max_range'].initial, 30)
+
+    def test_largest_mark_range_over_100_is_rejected(self):
+        form = self.form(attainment_max_range=101)
+        self.assertFalse(form.is_valid())
+        self.assertIn('attainment_max_range', form.errors)
+
+    def test_negative_largest_mark_range_is_rejected(self):
+        self.assertFalse(self.form(attainment_max_range=-1).is_valid())
+
+    def test_editing_starts_with_the_saved_largest_mark_range(self):
+        policy = Policy.objects.create(
+            project=self.project, name='Reference',
+            rules=[TeamSizeRule(4, 5).to_dict(), AttainmentSpreadRule(max_range=25).to_dict()],
+        )
+        self.assertEqual(PolicyForm(project=self.project, policy=policy).initial['attainment_max_range'], 25)

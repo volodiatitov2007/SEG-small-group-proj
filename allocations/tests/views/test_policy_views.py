@@ -91,7 +91,7 @@ class PolicyViewsTestCase(TestCase):
         response = self.client.post(self.create_url, data, follow=True)
         saved_rules = Policy.objects.get(name='Small teams').rules
         self.assertEqual(saved_rules[-1], AttainmentSpreadRule(priority=3).to_dict())
-        self.assertContains(response, 'Attainment spread (soft, priority 3)')
+        self.assertContains(response, 'Attainment spread, mark range up to 30 (soft, priority 3)')
 
     def test_invalid_create_shows_the_errors_and_saves_nothing(self):
         self.log_in(self.owner)
