@@ -32,6 +32,7 @@
   --font-ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --font-num:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --bs-body-font-family:var(--font-ui); --bs-body-font-size:1rem; --bs-body-line-height:1.5;
+  /* the --bs-*-rgb values below: keep in sync with --ink / --signal-ink */
   --bs-body-bg:var(--work); --bs-body-color:var(--ink); --bs-body-color-rgb:17,26,34;
   --bs-secondary-color:var(--muted); --bs-border-color:var(--line); --bs-heading-color:var(--ink);
   --bs-link-color-rgb:0,89,93; --bs-link-hover-color-rgb:0,60,64;
@@ -105,7 +106,7 @@ a{text-underline-offset:.2em}
    Bootstrap draws the knob; the words carry the state so it never depends on colour. */
 .switch-row{display:flex;align-items:center;gap:var(--s1);min-height:44px;padding-inline-start:0;margin:0;cursor:pointer}
 .switch-row .form-check-input{float:none;flex:none;width:2.5rem;height:1.25rem;margin:0}
-.state-on,.state-off{font-size:.875rem;font-weight:700;min-width:2.25rem}
+.state-on,.state-off{font-size:.875rem;font-weight:700;min-width:2.25rem;font-variant-numeric:tabular-nums}
 .state-on{color:var(--signal-ink)}
 .state-off{color:var(--ink)}
 .form-switch .form-check-input:checked ~ .state-off,.form-switch .form-check-input:not(:checked) ~ .state-on{display:none}

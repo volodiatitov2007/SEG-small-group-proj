@@ -5,6 +5,7 @@ from django.templatetags.static import static
 from django.test import TestCase
 from django.urls import reverse
 
+from allocations.models import Project
 from allocations.tests.helpers import create_superuser, create_user
 
 TEMPLATES_FOLDER = Path(settings.BASE_DIR) / 'allocations' / 'templates'
@@ -122,6 +123,17 @@ class BaseTemplateTestCase(TestCase):
         )
         self.assertContains(response, 'aria-current="page"', count=1)
 
+    def test_projects_is_current_section_on_project_pages(self):
+        project = Project.objects.create(owner=self.user, name='Group project')
+        self.client.force_login(self.user)
+        for url in [reverse('project_detail', args=[project.id]), reverse('policy_list', args=[project.id])]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(
+                    response, f'<a class="nav-link" href="{reverse("project_list")}" aria-current="page">Projects</a>'
+                )
+                self.assertContains(response, 'aria-current="page"', count=1)
+
     def test_profile_is_current_section_on_profile_and_password(self):
         self.client.force_login(self.user)
         for url in [reverse('profile'), reverse('password')]:
@@ -142,7 +154,9 @@ class BaseTemplateTestCase(TestCase):
     def test_profile_page_links_to_change_password(self):
         self.client.force_login(self.user)
         response = self.client.get(reverse('profile'))
-        self.assertContains(response, f'<a href="{reverse("password")}">Change password</a>')
+        self.assertContains(
+            response, f'<a class="btn btn-outline-secondary" href="{reverse("password")}">Change password</a>'
+        )
 
     def test_log_out_menu_option_is_a_post_form(self):
         self.client.force_login(self.user)
