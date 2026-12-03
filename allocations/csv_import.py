@@ -97,15 +97,19 @@ def _read_csv(uploaded_file, result):
 
 
 def _check_columns(columns, required_columns, result):
-    """Report each required column that the file does not have."""
-    for column in required_columns:
-        if column not in columns:
-            result.file_errors.append(Problem(
-                row_number=None,
-                column=column,
-                value='',
-                message=f"Required column '{column}' is missing. Columns found: {', '.join(columns)}.",
-            ))
+    """Report, in one message, the required columns that the file does not have."""
+    missing = [column for column in required_columns if column not in columns]
+    if not missing:
+        return
+    if len(columns) == 1 and ';' in columns[0]:
+        message = ('This file uses semicolons between values. '
+                   'Save it as a comma-separated CSV (CSV UTF-8) and upload it again.')
+    elif len(missing) == 1:
+        message = f"Required column '{missing[0]}' is missing. Columns found: {', '.join(columns)}."
+    else:
+        names = ', '.join(f"'{column}'" for column in missing[:-1]) + f" and '{missing[-1]}'"
+        message = f"Required columns {names} are missing. Columns found: {', '.join(columns)}."
+    result.file_errors.append(Problem(row_number=None, column=', '.join(missing), value='', message=message))
 
 
 def _check_required_values(row, row_number, result):
@@ -248,6 +252,7 @@ def parse_marks_csv(uploaded_file):
         return result
 
     seen_emails = {}
+    conflicting = set()
     for row_number, row in enumerate(reader, start=2):
         problems_before = len(result.bad_rows)
         for column in MARKS_COLUMNS:
@@ -257,10 +262,21 @@ def parse_marks_csv(uploaded_file):
             _check_email(row, row_number, seen_emails, result)
             _check_c_score(row, row_number, result)
 
+        email = (row['email'] or '').strip().lower()
+        c_score = (row[C_SCORE_COLUMN] or '').strip()
         if len(result.bad_rows) == problems_before:
-            email = row['email'].strip().lower()
             seen_emails[email] = row_number
-            result.c_scores[email] = int(row[C_SCORE_COLUMN].strip())
+            result.c_scores[email] = int(c_score)
+        elif email in result.c_scores and c_score.isdigit() and int(c_score) != result.c_scores[email]:
+            conflicting.add(email)
+            result.bad_rows.append(Problem(
+                row_number, C_SCORE_COLUMN, c_score,
+                f'Row {row_number}: {email} has a different c-score on row {seen_emails[email]}, '
+                'so neither mark is used.',
+            ))
+
+    for email in conflicting:
+        del result.c_scores[email]
     return result
 
 
