@@ -1,51 +1,107 @@
 {% extends 'base.html' %}
+{% block breadcrumbs %}
+  {# The last crumb has no aria-current: the Projects menu link already carries aria-current="page". #}
+  <nav aria-label="Breadcrumb">
+    <ol class="breadcrumb mb-2">
+      <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+      <li class="breadcrumb-item active">{{ project.name }}</li>
+    </ol>
+  </nav>
+{% endblock %}
 {% block content %}
-  <h1>{{ project.name }}</h1>
-  <p><a class="btn btn-outline-secondary btn-sm" href="{% url 'policy_list' project.id %}">Allocation policies</a></p>
-  {% if project.description %}<p>{{ project.description }}</p>{% endif %}
-  <h2 class="h4 mt-4">Cohorts</h2>
-  <p><a class="btn btn-primary" href="{% url 'cohort_upload' project.id %}">Upload cohort</a></p>
-  {% with cohorts=project.cohorts.all|dictsortreversed:"uploaded_at" %}
-    {% if cohorts %}
-      <ul>
-        {% for cohort in cohorts %}
-          <li><a href="{% url 'cohort_detail' cohort.id %}">{{ cohort.original_filename }}</a>, uploaded {{ cohort.uploaded_at|date:"j M Y, H:i" }}</li>
-        {% endfor %}
-      </ul>
-    {% endif %}
-  {% endwith %}
-  {% with policies=project.policies.all %}
-    {% if policies %}
-      <form method="post" action="{% url 'run_allocation' project.id %}" class="row g-2 align-items-end">
-        {% csrf_token %}
-        <div class="col-auto">
-          <label for="id_policy" class="form-label">Policy</label>
-          <select name="policy" id="id_policy" class="form-select" required>
-            {% for policy in policies %}<option value="{{ policy.pk }}">{{ policy.name }}</option>{% endfor %}
-          </select>
+{# Same order as start_run (newest upload, then highest id), so cohorts.0 is the cohort a run will use. #}
+{% with cohorts=project.cohorts.all|dictsortreversed:"pk"|dictsortreversed:"uploaded_at" policies=project.policies.all %}
+  <nav aria-label="Allocation steps">
+    <ol class="steps">
+      <li><a href="{% url 'cohort_upload' project.id %}"{% if cohorts %} class="is-done"{% else %} aria-current="step"{% endif %}><span class="n" aria-hidden="true">{% if cohorts %}&#10003;{% else %}1{% endif %}</span>Upload<span class="visually-hidden">{% if cohorts %}, done{% else %}, current step{% endif %}</span></a></li>
+      <li><a href="{% url 'policy_list' project.id %}"{% if policies %} class="is-done"{% elif cohorts %} aria-current="step"{% endif %}><span class="n" aria-hidden="true">{% if policies %}&#10003;{% else %}2{% endif %}</span>Policy<span class="visually-hidden">{% if policies %}, done{% elif cohorts %}, current step{% endif %}</span></a></li>
+      <li><a href="#run-h"{% if cohorts and policies %} aria-current="step"{% endif %}><span class="n" aria-hidden="true">3</span>Run{% if cohorts and policies %}<span class="visually-hidden">, current step</span>{% endif %}</a></li>
+      <li><a href="#runs-h"><span class="n" aria-hidden="true">4</span>Results</a></li>
+    </ol>
+  </nav>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+    <div>
+      <h1 class="mb-1">{{ project.name }}</h1>
+      {% if project.description %}<p class="text-secondary mb-0 measure-text">{{ project.description }}</p>{% endif %}
+    </div>
+    <a class="btn btn-outline-secondary" href="{% url 'policy_list' project.id %}">Allocation policies</a>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <section class="panel" aria-labelledby="run-h">
+        <h2 id="run-h" class="mb-3">Run allocation</h2>
+        {% if policies %}
+          <form method="post" action="{% url 'run_allocation' project.id %}">
+            {% csrf_token %}
+            <div class="row g-3 align-items-end">
+              <div class="col-sm">
+                <label for="id_policy" class="form-label">Policy</label>
+                <select name="policy" id="id_policy" class="form-select" aria-describedby="run-note" required>
+                  {% for policy in policies %}<option value="{{ policy.pk }}">{{ policy.name }}</option>{% endfor %}
+                </select>
+              </div>
+              <div class="col-sm-auto">
+                <button type="submit" class="btn btn-primary w-100">Run allocation</button>
+              </div>
+            </div>
+            {% if cohorts %}
+              <p class="mt-3 mb-1">Uses cohort: <strong class="text-break">{{ cohorts.0.original_filename }}</strong>, uploaded {{ cohorts.0.uploaded_at|date:"j M Y, H:i" }}</p>
+            {% else %}
+              <p class="mt-3 mb-1">No cohort yet. <a href="{% url 'cohort_upload' project.id %}">Upload a cohort</a> before you run an allocation.</p>
+            {% endif %}
+            <p id="run-note" class="mb-0 text-secondary">Takes up to 15 seconds. Stay on this page.</p>
+          </form>
+        {% else %}
+          <p class="mb-0">To run an allocation, first <a href="{% url 'policy_create' project.id %}">create an allocation policy</a>.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <div class="col-lg-4">
+      <section class="card" aria-labelledby="coh-h">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2">
+          <h2 id="coh-h" class="h5 mb-0">Cohorts</h2>
+          <a class="btn btn-outline-secondary btn-sm" href="{% url 'cohort_upload' project.id %}">Upload cohort</a>
         </div>
-        <div class="col-auto">
-          <button type="submit" class="btn btn-primary">Run allocation</button>
-        </div>
-      </form>
+        {% if cohorts %}
+          <ul class="list-group list-group-flush">
+            {% for cohort in cohorts %}
+              <li class="list-group-item py-3">
+                <a class="text-break" href="{% url 'cohort_detail' cohort.id %}">{{ cohort.original_filename }}</a>
+                <div class="text-secondary small">Uploaded {{ cohort.uploaded_at|date:"j M Y, H:i" }}</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="card-body mb-0 text-secondary">No cohorts uploaded.</p>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+{% endwith %}
+
+  <section class="mt-4" aria-labelledby="runs-h">
+    <h2 id="runs-h" class="mb-2">Allocation runs</h2>
+    {% if runs %}
+      <div class="card">
+        <table class="table table-stack mb-0">
+          <thead><tr><th scope="col">Date</th><th scope="col">Cohort</th><th scope="col">Policy</th><th scope="col">Status</th><th scope="col" class="text-end">Teams</th><th scope="col" class="text-end">Students</th></tr></thead>
+          <tbody>{% for run in runs %}<tr>
+            <td data-label="Date" class="text-nowrap"><a href="{% url 'run_detail' run.pk %}">{{ run.created_at|date:"j M Y, H:i" }}</a></td>
+            <td data-label="Cohort" class="text-break">{{ run.cohort.original_filename }}</td>
+            <td data-label="Policy"><div>{% for line in run.policy_lines %}<div>{{ line }}</div>{% empty %}-{% endfor %}</div></td>
+            <td data-label="Status"><span class="badge {% if run.status == 'ok' %}badge-ok{% else %}badge-warn{% endif %}">{{ run.get_status_display }}</span></td>
+            <td data-label="Teams" class="text-end">{{ run.team_count }}</td>
+            <td data-label="Students" class="text-end">{{ run.student_count }}</td>
+          </tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    {% elif has_cohorts %}
+      <p>No allocation runs yet. Choose a policy and run an allocation for one of the uploaded cohorts.</p>
     {% else %}
-      <p>To run an allocation, first <a href="{% url 'policy_create' project.id %}">create an allocation policy</a>.</p>
+      <p>No cohort uploaded yet. Upload a student CSV to get started.</p>
     {% endif %}
-  {% endwith %}
-  <h2 class="h4 mt-4">Allocation runs</h2>
-  {% if runs %}
-    <div class="table-responsive"><table class="table table-sm table-striped">
-      <thead><tr><th>Date</th><th>Cohort</th><th>Policy</th><th>Status</th><th>Teams</th><th>Students</th></tr></thead>
-      <tbody>{% for run in runs %}<tr>
-        <td><a href="{% url 'run_detail' run.pk %}">{{ run.created_at }}</a></td>
-        <td>{{ run.cohort.original_filename }}</td>
-        <td>{% for line in run.policy_lines %}<div>{{ line }}</div>{% empty %}-{% endfor %}</td>
-        <td>{{ run.get_status_display }}</td><td>{{ run.team_count }}</td><td>{{ run.student_count }}</td>
-      </tr>{% endfor %}</tbody>
-    </table></div>
-  {% elif has_cohorts %}
-    <p>No allocation runs yet. Choose a policy and run an allocation for one of the uploaded cohorts.</p>
-  {% else %}
-    <p>No cohort uploaded yet. Upload a student CSV to get started.</p>
-  {% endif %}
+  </section>
 {% endblock %}
