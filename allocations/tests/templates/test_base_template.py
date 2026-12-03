@@ -96,6 +96,7 @@ class BaseTemplateTestCase(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(reverse('project_list'))
         self.assertContains(response, f'href="{reverse("project_list")}"')
+        self.assertContains(response, static('allocations/site.css'))
         self.assertContains(response, f'href="{reverse("profile")}"')
         self.assertContains(response, 'Log out')
         self.assertNotContains(response, f'href="{reverse("dashboard")}"')
