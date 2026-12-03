@@ -47,6 +47,11 @@ class CohortDetailViewTestCase(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, reverse('project_detail', args=[self.cohort.project.id]))
 
+    def test_gender_and_ethnicity_are_shown_as_words(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, '<td>Woman</td>', html=True)
+        self.assertContains(response, '<td>White</td>', html=True)
+
     def test_missing_c_score_is_shown_as_a_dash(self):
         Student.objects.filter(email='ada@example.org').update(c_score=None)
         response = self.client.get(self.url)
@@ -91,6 +96,45 @@ class CohortDetailViewTestCase(TestCase):
     def test_missing_cohort_gives_404(self):
         response = self.client.get(reverse('cohort_detail', args=[999]))
         self.assertEqual(response.status_code, 404)
+
+
+class CohortMissingCScoresTestCase(TestCase):
+    """Tests of the lasting note on the cohort page about students with no c-score."""
+
+    def setUp(self):
+        self.user = create_user()
+        project = Project.objects.create(name='SEG 2026', owner=self.user)
+        self.cohort = Cohort.objects.create(project=project, original_filename='cohort.csv')
+        Student.objects.create(
+            cohort=self.cohort, first_name='Ada', last_name='Lovelace', email='ada@example.org', c_score=57,
+        )
+        self.url = reverse('cohort_detail', args=[self.cohort.id])
+        self.client.force_login(self.user)
+
+    def test_no_note_when_every_student_has_a_c_score(self):
+        response = self.client.get(self.url)
+        self.assertNotContains(response, 'no c-score')
+
+    def test_students_without_a_c_score_are_listed(self):
+        Student.objects.create(cohort=self.cohort, first_name='Alan', last_name='Turing', email='alan@example.org')
+        response = self.client.get(self.url)
+        self.assertContains(response, '1 student has no c-score.')
+        self.assertContains(response, 'Alan Turing (alan@example.org)')
+        self.assertNotContains(response, 'Ada Lovelace (ada@example.org)')
+
+    def test_note_counts_every_student_without_a_c_score(self):
+        for number in range(3):
+            Student.objects.create(
+                cohort=self.cohort, first_name='Student', last_name=str(number), email=f's{number}@example.org',
+            )
+        response = self.client.get(self.url)
+        self.assertContains(response, '3 students have no c-score.')
+
+    def test_note_is_still_shown_on_later_visits(self):
+        Student.objects.create(cohort=self.cohort, first_name='Alan', last_name='Turing', email='alan@example.org')
+        self.client.get(self.url)
+        response = self.client.get(self.url)
+        self.assertContains(response, '1 student has no c-score.')
 
 
 class CohortUploadViewTestCase(TestCase):
