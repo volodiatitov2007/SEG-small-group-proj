@@ -72,7 +72,7 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
     use_same_attribute_rule = forms.BooleanField(
         label='Use the same-attribute rule',
         required=False,
-        help_text='Avoid leaving a student as the only team member with a value shared by another student.',
+        help_text='Prefer teams where every student has the same value.',
     )
     same_attribute = forms.ChoiceField(label='Attribute', required=False)
     same_attribute_priority = forms.TypedChoiceField(
