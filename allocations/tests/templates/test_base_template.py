@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from django.conf import settings
+from django.templatetags.static import static
 from django.test import TestCase
 from django.urls import reverse
 
@@ -20,6 +21,7 @@ class BaseTemplateTestCase(TestCase):
         """The URL of every page of the application."""
         return [
             reverse('dashboard'),
+            reverse('project_list'),
             reverse('profile'),
             reverse('password'),
             reverse('user_list'),
@@ -42,9 +44,25 @@ class BaseTemplateTestCase(TestCase):
                 response = self.client.get(url)
                 self.assertTemplateUsed(response, 'base.html')
 
-    def test_pages_use_bootstrap_css(self):
+    def test_pages_use_local_bootstrap_css_then_site_css(self):
         response = self.client.get(reverse('home'))
-        self.assertContains(response, 'bootstrap.min.css')
+        html = response.content.decode()
+        bootstrap = html.index(static('allocations/bootstrap-5.3.3.min.css'))
+        site_css = html.index(static('allocations/site.css'))
+        self.assertLess(bootstrap, site_css)
+
+    def test_pages_load_nothing_from_other_hosts(self):
+        response = self.client.get(reverse('home'))
+        self.assertNotContains(response, 'cdn.jsdelivr')
+        self.assertNotContains(response, 'fonts.googleapis')
+
+    def test_pages_have_skip_link_to_main(self):
+        response = self.client.get(reverse('home'))
+        self.assertContains(response, 'href="#main"')
+        self.assertContains(response, '<main id="main"')
+
+    def test_base_template_has_no_inline_styles(self):
+        self.assertNotIn('style="', (TEMPLATES_FOLDER / 'base.html').read_text())
 
     def test_pages_do_not_contain_javascript(self):
         self.client.force_login(self.superuser)
@@ -76,28 +94,58 @@ class BaseTemplateTestCase(TestCase):
 
     def test_menu_of_normal_user(self):
         self.client.force_login(self.user)
-        response = self.client.get(reverse('dashboard'))
-        self.assertContains(response, f'href="{reverse("dashboard")}"')
+        response = self.client.get(reverse('project_list'))
         self.assertContains(response, f'href="{reverse("project_list")}"')
         self.assertContains(response, f'href="{reverse("profile")}"')
-        self.assertContains(response, f'href="{reverse("password")}"')
         self.assertContains(response, 'Log out')
+        self.assertNotContains(response, f'href="{reverse("dashboard")}"')
+        self.assertNotContains(response, f'href="{reverse("password")}"')
         self.assertNotContains(response, f'href="{reverse("user_list")}"')
         self.assertNotContains(response, f'href="{reverse("log_in")}"')
 
     def test_menu_of_superuser_also_has_users_option(self):
         self.client.force_login(self.superuser)
-        response = self.client.get(reverse('dashboard'))
-        self.assertContains(response, f'href="{reverse("dashboard")}"')
+        response = self.client.get(reverse('project_list'))
         self.assertContains(response, f'href="{reverse("project_list")}"')
         self.assertContains(response, f'href="{reverse("profile")}"')
-        self.assertContains(response, f'href="{reverse("password")}"')
         self.assertContains(response, f'href="{reverse("user_list")}"')
         self.assertContains(response, 'Log out')
+        self.assertNotContains(response, f'href="{reverse("dashboard")}"')
+        self.assertNotContains(response, f'href="{reverse("password")}"')
+
+    def test_projects_is_current_section_on_project_list(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('project_list'))
+        self.assertContains(
+            response, f'<a class="nav-link" href="{reverse("project_list")}" aria-current="page">Projects</a>'
+        )
+        self.assertContains(response, 'aria-current="page"', count=1)
+
+    def test_profile_is_current_section_on_profile_and_password(self):
+        self.client.force_login(self.user)
+        for url in [reverse('profile'), reverse('password')]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(
+                    response, f'<a class="nav-link" href="{reverse("profile")}" aria-current="page">Profile</a>'
+                )
+                self.assertContains(response, 'aria-current="page"', count=1)
+
+    def test_users_is_current_section_on_user_pages(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse('user_list'))
+        self.assertContains(
+            response, f'<a class="nav-link" href="{reverse("user_list")}" aria-current="page">Users</a>'
+        )
+
+    def test_profile_page_links_to_change_password(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('profile'))
+        self.assertContains(response, f'<a href="{reverse("password")}">Change password</a>')
 
     def test_log_out_menu_option_is_a_post_form(self):
         self.client.force_login(self.user)
-        response = self.client.get(reverse('dashboard'))
+        response = self.client.get(reverse('project_list'))
         self.assertContains(response, f'<form method="post" action="{reverse("log_out")}">')
         self.assertContains(response, 'csrfmiddlewaretoken')
 

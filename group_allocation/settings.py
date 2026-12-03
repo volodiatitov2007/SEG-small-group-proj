@@ -141,7 +141,7 @@ AUTH_USER_MODEL = 'allocations.User'
 LOGIN_URL = 'log_in'
 
 # Where users are sent after logging in.
-LOGIN_REDIRECT_URL = 'dashboard'
+LOGIN_REDIRECT_URL = 'project_list'
 
 # Bootstrap calls the error alert style "danger" rather than "error".
 from django.contrib.messages import constants as message_constants

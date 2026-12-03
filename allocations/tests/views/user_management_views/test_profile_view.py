@@ -58,7 +58,7 @@ class ProfileViewTestCase(TestCase):
     def test_successful_profile_update(self):
         self.client.force_login(self.user)
         response = self.client.post(self.url, self.data, follow=True)
-        self.assertRedirects(response, reverse('dashboard'))
+        self.assertRedirects(response, reverse('project_list'))
         self.assertIn('Your profile has been updated.', messages_in(response))
         self.user.refresh_from_db()
         self.assertEqual(self.user.username, 'johnny')

@@ -48,7 +48,7 @@ class PasswordViewTestCase(TestCase):
     def test_successful_password_change(self):
         self.client.force_login(self.user)
         response = self.client.post(self.url, self.data, follow=True)
-        self.assertRedirects(response, reverse('dashboard'))
+        self.assertRedirects(response, reverse('project_list'))
         self.assertIn('Your password has been changed.', messages_in(response))
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password('NewPassword456'))

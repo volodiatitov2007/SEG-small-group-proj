@@ -9,21 +9,21 @@ from allocations.forms import LogInForm
 
 
 def home(request):
-    """Show the home page, or the dashboard if the user is logged in."""
+    """Show the home page, or the projects page if the user is logged in."""
     if request.user.is_authenticated:
-        return redirect('dashboard')
+        return redirect('project_list')
     return render(request, 'home.html')
 
 
 def log_in(request):
     """Show the log in form and log the user in."""
     if request.user.is_authenticated:
-        return redirect('dashboard')
+        return redirect('project_list')
     if request.method == 'POST':
         form = LogInForm(request, data=request.POST)
         if form.is_valid():
             login(request, form.get_user())
-            return redirect('dashboard')
+            return redirect('project_list')
     else:
         form = LogInForm(request)
     return render(request, 'log_in.html', {'form': form})
