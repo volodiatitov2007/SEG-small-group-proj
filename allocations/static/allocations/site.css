@@ -117,15 +117,16 @@ a{text-underline-offset:.2em}
 .table{--bs-table-bg:transparent;font-variant-numeric:tabular-nums}
 .table thead th{background:var(--head);color:var(--muted);font-weight:700;font-size:.875rem;border-block-end:2px solid var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
 .table td,.table th{padding:.55rem .85rem;vertical-align:top;border-color:var(--rule)}
-.table td.text-break{overflow-wrap:anywhere;min-width:9rem}
+/* Bootstrap's .text-break sets word-break:break-word !important, which splits file names mid-word */
+.table td.text-break{overflow-wrap:break-word;word-break:normal!important;min-width:12rem}
 /* wide tables (project runs, results) become stacked cards under 576px. Every <td> needs data-label. */
 @media(max-width:575px){
   .table-stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .table-stack,.table-stack tbody,.table-stack tr,.table-stack td{display:block;width:100%}
   .table-stack tr{border-block-end:1px solid var(--line);padding-block:var(--s1)}
-  .table-stack td{display:flex;gap:.5rem;border:0;padding-block:.25rem;text-align:start}
+  .table-stack td{display:flex;gap:.5rem;border:0;padding-block:.25rem;text-align:start!important} /* beats .text-end on number cells */
   .table-stack td::before{content:attr(data-label);font-weight:700;min-width:5.5rem;flex:none}
-  .table-stack td.text-break{min-width:0}
+  .table-stack td.text-break{min-width:0;overflow-wrap:break-word}
 }
 
 /* results page: summary tiles and team cards */
