@@ -1,13 +1,93 @@
 {% extends 'base.html' %}
 
+{% block breadcrumbs %}
+  <nav aria-label="Breadcrumb">
+    <ol class="breadcrumb mb-2">
+      <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_detail' project.id %}">{{ project.name }}</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'policy_list' project.id %}">Allocation policies</a></li>
+      <li class="breadcrumb-item active">{{ title }}</li>
+    </ol>
+  </nav>
+{% endblock %}
+
 {% block content %}
-  <h1>{{ title }}</h1>
-  <p>Project <a href="{% url 'project_detail' project.id %}">{{ project.name }}</a>.
-    Team size is always a hard rule: no allocation is returned that breaks it.</p>
-  <form method="post">
+{% partialdef field %}
+  <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {% if field.widget_type == 'select' %}
+    {# Drawn by hand so it gets Bootstrap's form-select arrow; forms.py gives every select form-control. #}
+    <select class="form-select" name="{{ field.html_name }}" id="{{ field.auto_id }}"{% if field.aria_describedby %} aria-describedby="{{ field.aria_describedby }}"{% endif %}{% if field.errors %} aria-invalid="true"{% endif %}{% if field.field.required %} required{% endif %}{% if field.field.disabled %} disabled{% endif %}>
+      {% for option in field.subwidgets %}<option value="{{ option.data.value|default_if_none:'' }}"{% if option.data.selected %} selected{% endif %}>{{ option.choice_label }}</option>{% endfor %}
+    </select>
+  {% else %}
+    {{ field }}
+  {% endif %}
+  {% partial help_and_errors %}
+{% endpartialdef %}
+{% partialdef help_and_errors %}
+  {# The ids match the aria-describedby that Django puts on each widget. #}
+  {% if field.help_text %}<div id="{{ field.auto_id }}_helptext" class="form-text">{{ field.help_text }}</div>{% endif %}
+  {% if field.errors %}<div id="{{ field.auto_id }}_error" class="invalid-feedback d-block">{% for error in field.errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+{% endpartialdef %}
+
+  <h1 class="mb-3">{{ title }}</h1>
+  <form method="post" class="measure">
     {% csrf_token %}
-    {% include 'partials/form.html' %}
+    {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+
+    {% if form.errors %}
+      <div class="alert alert-danger" role="alert">
+        <h2 class="alert-heading h6">The policy was not saved. Fix these and save again:</h2>
+        <ul class="mb-0">
+          {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+          {% for field in form.visible_fields %}{% for error in field.errors %}
+            <li><a href="#{{ field.auto_id }}">{{ field.label }}</a>: {{ error }}</li>
+          {% endfor %}{% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    <div class="card mb-3"><div class="card-body">
+      {% with field=form.name %}{% partial field %}{% endwith %}
+    </div></div>
+
+    <fieldset class="card mb-3"><div class="card-body">
+      <legend class="h5">Team size</legend>
+      <p class="text-secondary">This is a hard rule. No allocation is returned that breaks it.</p>
+      <div class="row g-3">
+        <div class="col-sm-6">{% with field=form.min_size %}{% partial field %}{% endwith %}</div>
+        <div class="col-sm-6">{% with field=form.max_size %}{% partial field %}{% endwith %}</div>
+      </div>
+    </div></fieldset>
+
+    <fieldset class="card mb-4"><div class="card-body pb-1">
+      <legend class="h5">Soft rules</legend>
+      <p class="text-secondary mb-3">The allocator tries to meet these in priority order, but may not meet all of them. Priority only applies when the rule is on.</p>
+      {% comment %}
+        Every other field, in the order forms.py declares it, so rules added there show up here.
+        Each switch starts a new row; the fields after it (priority and any rule settings) sit beside it.
+        The rows are opened and closed as the loop goes, starting from an empty row.
+      {% endcomment %}
+      <div><div>
+      {% for field in form.visible_fields %}{% if '|'|add:field.name|add:'|' not in '|name|min_size|max_size|' %}
+        {% if field.widget_type == 'checkbox' %}
+          </div></div>
+          <div class="rule-row py-3 border-top">
+            <div>
+              <label class="switch-row form-switch fw-bold" for="{{ field.id_for_label }}">
+                {{ field }}<span class="state-on" aria-hidden="true">ON</span><span class="state-off" aria-hidden="true">OFF</span>{{ field.label }}
+              </label>
+              {% partial help_and_errors %}
+            </div>
+            <div>
+        {% else %}
+          <div class="mb-2">{% partial field %}</div>
+        {% endif %}
+      {% endif %}{% endfor %}
+      </div></div>
+    </div></fieldset>
+
     <button type="submit" class="btn btn-primary">Save</button>
-    <a class="btn btn-secondary" href="{% url 'policy_list' project.id %}">Cancel</a>
+    <a class="btn btn-outline-secondary" href="{% url 'policy_list' project.id %}">Cancel</a>
   </form>
 {% endblock %}
