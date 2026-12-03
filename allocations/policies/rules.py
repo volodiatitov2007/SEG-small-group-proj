@@ -201,3 +201,44 @@ class AttainmentSpreadRule(Rule):
         if self.max_range:
             message += f', over the limit of {self.max_range}'
         return [self.violation(name, f'{message}.', (width - self.max_range) / 10)]
+
+
+class SameAttributeRule(Rule):
+    """Prefer teams where every nonblank value for an extra field is the same."""
+
+    key = 'same_attribute'
+
+    def __init__(self, attribute: str, hard: bool = False, priority: int = 1):
+        super().__init__(hard, priority)
+        if not isinstance(attribute, str) or not attribute.strip():
+            raise ValueError('Choose an attribute for the same-attribute rule.')
+        self.attribute = attribute.strip()
+
+    @property
+    def label(self) -> str:
+        return f'Same attribute: {self.attribute.replace("_", " ").capitalize()}'
+
+    def params(self) -> dict:
+        return {'attribute': self.attribute}
+
+    def check_team(self, name: str, members: list[StudentView]) -> list[Violation]:
+        values = set()
+        for member in members:
+            value = self._value(member)
+            if value is not None:
+                values.add(value)
+        penalty = len(values) - 1
+        if penalty <= 0:
+            return []
+        message = (
+            f'{name} has {len(values)} different {self.attribute} values; '
+            'all students in the team should have the same value.'
+        )
+        return [self.violation(name, message, penalty)]
+
+    def _value(self, student: StudentView) -> str | None:
+        value = student.extra.get(self.attribute)
+        if value is None:
+            return None
+        value = str(value).strip()
+        return value or None

@@ -2,7 +2,7 @@ from django.test import TestCase
 
 from allocations.forms import PolicyForm
 from allocations.models import Cohort, Policy, Project, Student
-from allocations.policies import AttainmentSpreadRule, EthnicityRule, GenderRule, TeamSizeRule
+from allocations.policies import AttainmentSpreadRule, EthnicityRule, GenderRule, SameAttributeRule, TeamSizeRule
 from allocations.tests.helpers import create_user
 
 
@@ -41,6 +41,55 @@ class PolicyFormTestCase(TestCase):
         form = self.form()
         form.is_valid()
         self.assertNotIn(EthnicityRule(priority=2), form.build_rules())
+
+    def test_same_attribute_rule_uses_the_latest_cohorts_extra_columns(self):
+        Cohort.objects.create(
+            project=self.project,
+            original_filename='students.csv',
+            columns=['first_name', 'last_name', 'email', 'gender', 'schedule', 'ambition'],
+        )
+        form = self.form(use_same_attribute_rule=True, same_attribute='schedule', same_attribute_priority=3)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.build_rules()[-1], SameAttributeRule('schedule', priority=3))
+        self.assertEqual(list(form.fields['same_attribute'].choices), [
+            ('', 'Select an attribute'), ('schedule', 'Schedule'), ('ambition', 'Ambition'),
+        ])
+
+    def test_same_attribute_rule_requires_a_selected_attribute(self):
+        Cohort.objects.create(project=self.project, original_filename='students.csv', columns=['schedule'])
+        form = self.form(use_same_attribute_rule=True)
+        self.assertFalse(form.is_valid())
+        self.assertIn('Choose an attribute for this rule.', form.errors['same_attribute'])
+
+    def test_same_attribute_rule_is_disabled_when_latest_cohort_has_no_extra_columns(self):
+        Cohort.objects.create(
+            project=self.project,
+            original_filename='students.csv',
+            columns=['first_name', 'last_name', 'email', 'gender', 'ethnicity', 'c-score'],
+        )
+        form = PolicyForm(project=self.project)
+        self.assertTrue(form.fields['use_same_attribute_rule'].disabled)
+        self.assertEqual(list(form.fields['same_attribute'].choices), [
+            ('', 'No extra attributes in the latest cohort'),
+        ])
+
+    def test_same_attribute_rule_is_saved_in_the_policy(self):
+        Cohort.objects.create(project=self.project, original_filename='students.csv', columns=['schedule'])
+        form = self.form(use_same_attribute_rule=True, same_attribute='schedule')
+        self.assertTrue(form.is_valid(), form.errors)
+        policy = form.save()
+        self.assertEqual(policy.rules[-1], SameAttributeRule('schedule', priority=2).to_dict())
+
+    def test_same_attribute_rule_is_restored_when_editing(self):
+        Cohort.objects.create(project=self.project, original_filename='students.csv', columns=['schedule'])
+        policy = Policy.objects.create(
+            project=self.project, name='Existing',
+            rules=[TeamSizeRule(4, 5).to_dict(), SameAttributeRule('schedule', priority=3).to_dict()],
+        )
+        form = PolicyForm(project=self.project, policy=policy)
+        self.assertTrue(form.initial['use_same_attribute_rule'])
+        self.assertEqual(form.initial['same_attribute'], 'schedule')
+        self.assertEqual(form.initial['same_attribute_priority'], 3)
 
     def test_save_creates_a_policy_with_saved_rules(self):
         form = self.form()
@@ -95,8 +144,7 @@ class PolicyFormEditTestCase(TestCase):
         form = PolicyForm(project=self.project, policy=self.policy)
         self.assertEqual(form.initial, {
             'name': 'Reference', 'min_size': 3, 'max_size': 6, 'use_gender_rule': True, 'gender_priority': 3,
-            'use_ethnicity_rule': False,
-            'use_attainment_rule': False,
+            'use_ethnicity_rule': False, 'use_attainment_rule': False, 'use_same_attribute_rule': False,
         })
 
     def test_gender_rule_starts_unticked_when_the_policy_has_none(self):
