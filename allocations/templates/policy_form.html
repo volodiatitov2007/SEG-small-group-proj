@@ -6,14 +6,19 @@
       <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_detail' project.id %}">{{ project.name }}</a></li>
       <li class="breadcrumb-item"><a href="{% url 'policy_list' project.id %}">Allocation policies</a></li>
-      <li class="breadcrumb-item active">{{ title }}</li>
+      <li class="breadcrumb-item active">{% if form.policy %}Edit policy{% else %}New policy{% endif %}</li>
     </ol>
   </nav>
 {% endblock %}
 
 {% block content %}
 {% partialdef field %}
-  <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {% if 'rule priority' in field.label %}
+    {# Short visible label; screen readers also hear which rule, taken from the forms.py label. #}
+    <label class="form-label" for="{{ field.id_for_label }}">Priority<span class="visually-hidden"> for the {{ field.label|cut:' priority'|lower }}</span></label>
+  {% else %}
+    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {% endif %}
   {% if field.widget_type == 'select' %}
     {# Drawn by hand so it gets Bootstrap's form-select arrow; forms.py gives every select form-control. #}
     <select class="form-select" name="{{ field.html_name }}" id="{{ field.auto_id }}"{% if field.aria_describedby %} aria-describedby="{{ field.aria_describedby }}"{% endif %}{% if field.errors %} aria-invalid="true"{% endif %}{% if field.field.required %} required{% endif %}{% if field.field.disabled %} disabled{% endif %}>

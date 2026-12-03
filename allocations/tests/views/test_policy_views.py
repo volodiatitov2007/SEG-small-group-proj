@@ -234,3 +234,18 @@ class PolicyViewsTestCase(TestCase):
         response = self.client.get(self.create_url)
         self.assertContains(response, 'aria-describedby="id_use_gender_rule_helptext"')
         self.assertContains(response, 'id="id_use_gender_rule_helptext"')
+
+    def test_priority_labels_are_short_but_name_their_rule_for_screen_readers(self):
+        self.log_in(self.owner)
+        response = self.client.get(self.create_url)
+        self.assertContains(
+            response,
+            '<label class="form-label" for="id_gender_priority">Priority'
+            '<span class="visually-hidden"> for the gender rule</span></label>',
+            html=True,
+        )
+
+    def test_form_breadcrumb_ends_with_new_or_edit_policy(self):
+        self.log_in(self.owner)
+        self.assertContains(self.client.get(self.create_url), '<li class="breadcrumb-item active">New policy</li>', html=True)
+        self.assertContains(self.client.get(self.edit_url), '<li class="breadcrumb-item active">Edit policy</li>', html=True)

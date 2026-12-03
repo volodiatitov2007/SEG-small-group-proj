@@ -24,12 +24,13 @@
         <th scope="col"><span class="visually-hidden">Actions</span></th>
       </tr></thead>
       <tbody>{% for policy in policies %}<tr>
-        <th scope="row" class="fw-semibold d-block d-sm-table-cell">{{ policy.name }}</th>
+        <th scope="row" class="fw-semibold fs-5 d-block d-sm-table-cell">{{ policy.name }}</th>
         <td data-label="Team size">{% for rule in policy.rules %}{% if rule.key == 'team_size' %}{{ rule.min_size }} to {{ rule.max_size }}{% endif %}{% endfor %}</td>
         <td data-label="Rules"><div>
           {% comment %}
             shortcut: sorts the saved rule lines by their "priority N)" text for N = 1, 2, 3 (the form's only
-            choices); move the sort into the view if more priorities are added.
+            choices) and relies on the describe() wording in policies/base.py; move the sort into the view if
+            more priorities are added or that wording changes.
           {% endcomment %}
           {% for line in policy.rule_lines %}{% if '(hard)' in line and 'Team size' not in line %}<div>{{ line }}</div>{% endif %}{% endfor %}
           {% for line in policy.rule_lines %}{% if 'priority 1)' in line %}<div><span class="fw-bold">High:</span> {{ line }}</div>{% endif %}{% endfor %}
@@ -38,7 +39,7 @@
           {% for line in policy.rule_lines %}{% if '(hard)' not in line and 'priority 1)' not in line and 'priority 2)' not in line and 'priority 3)' not in line %}<div>{{ line }}</div>{% endif %}{% endfor %}
           {% if not policy.rule_lines %}<span class="text-secondary">No rules</span>{% elif policy.rule_lines|length == 1 and 'Team size' in policy.rule_lines.0 %}<span class="text-secondary">No soft rules</span>{% endif %}
         </div></td>
-        <td data-label="Actions"><a class="btn btn-outline-secondary btn-sm" href="{% url 'policy_update' policy.id %}">Edit<span class="visually-hidden"> {{ policy.name }}</span></a></td>
+        <td class="d-block d-sm-table-cell"><a class="btn btn-outline-secondary btn-sm" href="{% url 'policy_update' policy.id %}">Edit<span class="visually-hidden"> {{ policy.name }}</span></a></td>
       </tr>{% endfor %}</tbody>
     </table></div></div>
   {% else %}
