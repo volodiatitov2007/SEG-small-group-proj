@@ -381,3 +381,25 @@ class ResultsViewsTestCase(TestCase):
             self.assertContains(self.client.get(url, {'page': page}), f'id="team-{team_pks[f"Team {number}"]}"')
         self.assertContains(first_page, '<li>Problem in no team.</li>', html=True)
         self.assertNotContains(first_page, f'id="team-{team_pks["Team 51"]}"')
+
+    def test_unmet_rule_links_to_only_the_first_team_when_two_teams_share_a_name(self):
+        duplicate = Team.objects.create(run=self.run, name='Team 2')
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse('run_detail', args=[self.run.pk]))
+        first = next(pk for pk, name in response.context['team_page'].paginator.object_list if name == 'Team 2')
+        self.assertIn(duplicate.pk, [pk for pk, name in response.context['team_page'].paginator.object_list])
+        self.assertContains(response, f'<a href="?page=1#team-{first}">{self.violation_message}</a>', html=True)
+        self.assertEqual(response.content.decode().count('?page=1#team-'), 1)
+
+    def test_failed_run_pages_say_what_to_do_next_in_an_alert(self):
+        project_url = reverse('project_detail', args=[self.project.pk])
+        self.client.force_login(self.owner)
+        for status, next_step in (
+            (AllocationRun.Status.INFEASIBLE, 'the policy</a>, then run the allocation again.'),
+            (AllocationRun.Status.TIMEOUT, 'Run again</a>, or loosen the policy.'),
+        ):
+            self.run.status = status
+            self.run.save(update_fields=['status'])
+            response = self.client.get(reverse('run_detail', args=[self.run.pk]))
+            self.assertContains(response, 'role="alert"')
+            self.assertContains(response, f'<a href="{project_url}">{next_step}')

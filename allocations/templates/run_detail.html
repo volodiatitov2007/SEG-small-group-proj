@@ -62,9 +62,9 @@
             <h3 class="h6 mt-3 mb-1">{{ group.label }} <span class="fw-normal">({{ group.violations|length }} unmet)</span></h3>
             <ul class="mb-0 ps-3">
               {% for violation in group.violations %}
-                {# Rows are the view's (pk, name) list in page order. Page = floor(index / per_page) + 1, written as round((2*index + per_page + 1) / (2*per_page)) because widthratio rounds and this never lands on .5. #}
+                {# Rows are the view's (pk, name) list in page order. Page = floor(index / per_page) + 1, written as round((2*index + per_page + 1) / (2*per_page)) because widthratio rounds and this never lands on .5. ifchanged keeps only the first match if two teams share a name. #}
                 {# shortcut: scans every team for each unmet rule, fine for a few hundred teams; move it to the view if runs get much larger. #}
-                <li>{% if violation.team %}<a href="{% for row in teams %}{% if row.1 == violation.team %}?page={% widthratio forloop.counter0|add:forloop.counter0|add:per_page|add:1 per_page|add:per_page 1 %}#team-{{ row.0 }}{% endif %}{% endfor %}">{{ violation.message }}</a>{% else %}{{ violation.message }}{% endif %}</li>
+                <li>{% if violation.team %}<a href="{% for row in teams %}{% if row.1 == violation.team %}{% ifchanged violation.team %}?page={% widthratio forloop.counter0|add:forloop.counter0|add:per_page|add:1 per_page|add:per_page 1 %}#team-{{ row.0 }}{% endifchanged %}{% endif %}{% endfor %}">{{ violation.message }}</a>{% else %}{{ violation.message }}{% endif %}</li>
               {% endfor %}
             </ul>
           {% endfor %}
