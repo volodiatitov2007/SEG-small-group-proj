@@ -249,8 +249,18 @@ class ProjectDetailLayoutTestCase(TestCase):
     def test_panel_without_a_cohort_links_to_the_upload_page(self):
         self.add_policy()
         response = self.client.get(self.url)
-        self.assertContains(response, f'<a href="{reverse("cohort_upload", args=[self.project.id])}">Upload a cohort</a>')
+        upload_url = reverse('cohort_upload', args=[self.project.id])
+        self.assertContains(response, f'<a class="btn btn-primary w-100" href="{upload_url}">Upload a cohort</a>')
+        self.assertContains(response, 'No cohort yet. Upload a cohort before you run an allocation.')
+        self.assertNotContains(response, 'type="submit" class="btn btn-primary')
         self.assertNotContains(response, 'Uses cohort:')
+
+    def test_panel_with_a_cohort_shows_the_run_button(self):
+        self.add_policy()
+        Cohort.objects.create(project=self.project, original_filename='cohort.csv')
+        response = self.client.get(self.url)
+        self.assertContains(response, '<button type="submit" class="btn btn-primary w-100">Run allocation</button>', html=True)
+        self.assertNotContains(response, 'No cohort yet.')
 
     def test_breadcrumbs_lead_back_to_projects(self):
         response = self.client.get(self.url)
@@ -279,4 +289,4 @@ class ProjectDetailLayoutTestCase(TestCase):
             self.assertContains(response, f'data-label="{label}"', count=2)
         self.assertContains(response, '<span class="badge badge-ok">Allocated</span>', html=True)
         self.assertContains(response, '<span class="badge badge-warn">None found in time</span>', html=True)
-        self.assertContains(response, '2 Dec 2026, 00:59')
+        self.assertContains(response, '<a class="d-inline-block py-2" href="%s">2 Dec 2026, 00:59</a>' % reverse('run_detail', args=[run.pk]), html=True)

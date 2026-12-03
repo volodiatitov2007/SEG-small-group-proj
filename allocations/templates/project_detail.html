@@ -43,13 +43,17 @@
                 </select>
               </div>
               <div class="col-sm-auto">
-                <button type="submit" class="btn btn-primary w-100">Run allocation</button>
+                {% if cohorts %}
+                  <button type="submit" class="btn btn-primary w-100">Run allocation</button>
+                {% else %}
+                  <a class="btn btn-primary w-100" href="{% url 'cohort_upload' project.id %}">Upload a cohort</a>
+                {% endif %}
               </div>
             </div>
             {% if cohorts %}
               <p class="mt-3 mb-1">Uses cohort: <strong class="text-break">{{ cohorts.0.original_filename }}</strong>, uploaded {{ cohorts.0.uploaded_at|date:"j M Y, H:i" }}</p>
             {% else %}
-              <p class="mt-3 mb-1">No cohort yet. <a href="{% url 'cohort_upload' project.id %}">Upload a cohort</a> before you run an allocation.</p>
+              <p class="mt-3 mb-1">No cohort yet. Upload a cohort before you run an allocation.</p>
             {% endif %}
             <p id="run-note" class="mb-0 text-secondary">Takes up to 15 seconds. Stay on this page.</p>
           </form>
@@ -89,7 +93,7 @@
         <table class="table table-stack mb-0">
           <thead><tr><th scope="col">Date</th><th scope="col">Cohort</th><th scope="col">Policy</th><th scope="col">Status</th><th scope="col" class="text-end">Teams</th><th scope="col" class="text-end">Students</th></tr></thead>
           <tbody>{% for run in runs %}<tr>
-            <td data-label="Date" class="text-nowrap"><a href="{% url 'run_detail' run.pk %}">{{ run.created_at|date:"j M Y, H:i" }}</a></td>
+            <td data-label="Date" class="text-nowrap"><a class="d-inline-block py-2" href="{% url 'run_detail' run.pk %}">{{ run.created_at|date:"j M Y, H:i" }}</a></td>
             <td data-label="Cohort" class="text-break">{{ run.cohort.original_filename }}</td>
             <td data-label="Policy"><div>{% for line in run.policy_lines %}<div>{{ line }}</div>{% empty %}-{% endfor %}</div></td>
             <td data-label="Status"><span class="badge {% if run.status == 'ok' %}badge-ok{% else %}badge-warn{% endif %}">{{ run.get_status_display }}</span></td>
