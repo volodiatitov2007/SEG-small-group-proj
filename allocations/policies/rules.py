@@ -165,13 +165,14 @@ class AttainmentSpreadRule(Rule):
     usual gap of 20-40 marks costs 2-4: at a lower priority it costs less than one lone student
     under a higher-priority gender or ethnicity rule.
 
-    Staff can set max_range: then only a team whose gap is over it is flagged, and the amount is
-    the part over it. The default 0 flags every team with any gap.
+    Only a team whose gap is over max_range is flagged, and the amount is the part over it. The
+    default of 30 marks keeps the results page to the teams that matter; 0 flags every team with
+    any gap.
     """
 
     key = 'attainment'
 
-    def __init__(self, hard: bool = False, priority: int = 2, max_range: int = 0):
+    def __init__(self, hard: bool = False, priority: int = 2, max_range: int = 30):
         if hard:
             raise ValueError('The attainment spread rule can only be soft.')
         if not 0 <= max_range <= 100:

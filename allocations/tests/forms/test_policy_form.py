@@ -224,7 +224,7 @@ class PolicyFormAttainmentTestCase(TestCase):
         form.is_valid()
         policy = form.save()
         saved_rules = Policy.objects.get(pk=policy.pk).rules
-        self.assertIn({'key': 'attainment', 'hard': False, 'priority': 2, 'max_range': 0}, saved_rules)
+        self.assertIn({'key': 'attainment', 'hard': False, 'priority': 2, 'max_range': 30}, saved_rules)
 
     def test_editing_starts_with_the_saved_attainment_rule(self):
         policy = Policy.objects.create(
@@ -274,10 +274,18 @@ class PolicyFormAttainmentTestCase(TestCase):
         self.assertTrue(form.is_valid())
         self.assertEqual(form.build_rules()[-1], AttainmentSpreadRule(priority=2, max_range=30))
 
-    def test_empty_largest_mark_range_means_zero(self):
+    def test_empty_largest_mark_range_means_the_default_30(self):
         form = self.form(attainment_max_range='')
         self.assertTrue(form.is_valid())
+        self.assertEqual(form.build_rules()[-1].max_range, 30)
+
+    def test_largest_mark_range_of_zero_is_kept_so_every_gap_is_flagged(self):
+        form = self.form(attainment_max_range=0)
+        self.assertTrue(form.is_valid())
         self.assertEqual(form.build_rules()[-1].max_range, 0)
+
+    def test_largest_mark_range_starts_at_30_on_a_new_form(self):
+        self.assertEqual(PolicyForm(project=self.project).fields['attainment_max_range'].initial, 30)
 
     def test_largest_mark_range_over_100_is_rejected(self):
         form = self.form(attainment_max_range=101)

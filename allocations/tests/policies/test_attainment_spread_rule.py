@@ -20,10 +20,10 @@ def team(*c_scores):
 
 
 class AttainmentSpreadRuleTestCase(SimpleTestCase):
-    """Tests of AttainmentSpreadRule on single teams."""
+    """Tests of AttainmentSpreadRule on single teams, with no limit so every gap counts."""
 
     def setUp(self):
-        self.rule = AttainmentSpreadRule()
+        self.rule = AttainmentSpreadRule(max_range=0)
 
     def check(self, *c_scores):
         return self.rule.check_team('Team 1', team(*c_scores))
@@ -79,8 +79,8 @@ class AttainmentSpreadPriorityTestCase(SimpleTestCase):
 
     def test_priority_one_costs_more_than_priority_three_for_the_same_range(self):
         teams = {'Team 1': team(40, 60)}
-        high = soft_cost([AttainmentSpreadRule(priority=1)], teams)
-        low = soft_cost([AttainmentSpreadRule(priority=3)], teams)
+        high = soft_cost([AttainmentSpreadRule(priority=1, max_range=0)], teams)
+        low = soft_cost([AttainmentSpreadRule(priority=3, max_range=0)], teams)
         self.assertGreater(high, low)
         self.assertAlmostEqual(high, 2 * 100)
         self.assertAlmostEqual(low, 2 * 1)
@@ -122,9 +122,12 @@ class AttainmentSpreadRuleSettingsTestCase(SimpleTestCase):
             {'key': 'attainment', 'hard': False, 'priority': 3, 'max_range': 30},
         )
 
-    def test_rule_saved_before_the_largest_mark_range_existed_still_loads_with_zero(self):
+    def test_rule_is_limited_to_a_mark_range_of_30_by_default(self):
+        self.assertEqual(AttainmentSpreadRule().max_range, 30)
+
+    def test_rule_saved_before_the_largest_mark_range_existed_loads_with_the_default_30(self):
         rule = rule_from_dict({'key': 'attainment', 'hard': False, 'priority': 2})
-        self.assertEqual(rule.max_range, 0)
+        self.assertEqual(rule.max_range, 30)
 
     def test_largest_mark_range_must_be_from_0_to_100(self):
         for max_range in (-1, 101):
@@ -148,8 +151,11 @@ class AttainmentSpreadRuleSettingsTestCase(SimpleTestCase):
             rule_from_dict({'key': 'attainment', 'hard': True, 'priority': 2})
 
     def test_describe_names_the_rule_and_its_priority(self):
-        self.assertEqual(AttainmentSpreadRule().describe(), 'Attainment spread (soft, priority 2)')
-        self.assertEqual(describe_rules([AttainmentSpreadRule().to_dict()]), ['Attainment spread (soft, priority 2)'])
+        self.assertEqual(AttainmentSpreadRule(max_range=0).describe(), 'Attainment spread (soft, priority 2)')
+        self.assertEqual(
+            describe_rules([AttainmentSpreadRule().to_dict()]),
+            ['Attainment spread, mark range up to 30 (soft, priority 2)'],
+        )
 
 
 class AttainmentSpreadAllocationTestCase(SimpleTestCase):
