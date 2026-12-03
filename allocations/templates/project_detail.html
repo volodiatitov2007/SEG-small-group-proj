@@ -93,7 +93,7 @@
         <table class="table table-stack mb-0">
           <thead><tr><th scope="col">Date</th><th scope="col">Cohort</th><th scope="col">Policy</th><th scope="col">Status</th><th scope="col" class="text-end">Teams</th><th scope="col" class="text-end">Students</th></tr></thead>
           <tbody>{% for run in runs %}<tr>
-            <td data-label="Date" class="text-nowrap"><a class="d-inline-block py-2" href="{% url 'run_detail' run.pk %}">{{ run.created_at|date:"j M Y, H:i" }}</a></td>
+            <td data-label="Date" class="text-nowrap"><a class="d-inline-block py-2 lh-lg" href="{% url 'run_detail' run.pk %}">{{ run.created_at|date:"j M Y, H:i" }}</a></td>
             <td data-label="Cohort" class="text-break">{{ run.cohort.original_filename }}</td>
             <td data-label="Policy"><div>{% for line in run.policy_lines %}<div>{{ line }}</div>{% empty %}-{% endfor %}</div></td>
             <td data-label="Status"><span class="badge {% if run.status == 'ok' %}badge-ok{% else %}badge-warn{% endif %}">{{ run.get_status_display }}</span></td>

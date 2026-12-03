@@ -289,4 +289,4 @@ class ProjectDetailLayoutTestCase(TestCase):
             self.assertContains(response, f'data-label="{label}"', count=2)
         self.assertContains(response, '<span class="badge badge-ok">Allocated</span>', html=True)
         self.assertContains(response, '<span class="badge badge-warn">None found in time</span>', html=True)
-        self.assertContains(response, '<a class="d-inline-block py-2" href="%s">2 Dec 2026, 00:59</a>' % reverse('run_detail', args=[run.pk]), html=True)
+        self.assertContains(response, '<a class="d-inline-block py-2 lh-lg" href="%s">2 Dec 2026, 00:59</a>' % reverse('run_detail', args=[run.pk]), html=True)
