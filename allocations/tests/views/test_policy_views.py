@@ -159,10 +159,9 @@ class PolicyViewsTestCase(TestCase):
         ]
         self.policy.save()
         self.log_in(self.owner)
-        page = self.client.get(self.list_url).content.decode()
-        positions = [page.index(word) for word in ('High:', 'Medium:', 'Low:')]
-        self.assertEqual(positions, sorted(positions))
-        self.assertLess(page.index('Attainment spread (soft, priority 1)'), page.index('Gender representation (soft, priority 3)'))
+        text = re.sub(r'<[^>]+>', '', self.client.get(self.list_url).content.decode())
+        lines = [text.index(start) for start in ('High: Attainment spread', 'Medium: Ethnicity', 'Low: Gender representation')]
+        self.assertEqual(lines, sorted(lines))
 
     def test_list_says_when_a_policy_has_no_soft_rules(self):
         self.policy.rules = [TeamSizeRule(4, 5).to_dict()]
