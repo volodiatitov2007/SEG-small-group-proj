@@ -73,7 +73,7 @@
           {% for student in page %}
             <tr>
               <td data-label="Name">{{ student.first_name }} {{ student.last_name }}</td>
-              <td data-label="Email" class="text-break">{{ student.email }}</td>
+              <td data-label="Email">{{ student.email }}</td>
               {# A blank code is shown like code 0, as "Not given". #}
               <td data-label="Gender">{{ student.gender|default_if_none:0|gender_label }}</td>
               <td data-label="Ethnicity">{{ student.ethnicity|default_if_none:0|ethnicity_label }}</td>
