@@ -59,6 +59,8 @@ a{text-underline-offset:.2em}
 .site-nav .nav-link:hover{color:var(--bar-ink);background:var(--bar-hi)}
 .site-nav .nav-link[aria-current=true]{color:var(--bar-ink);font-weight:700;box-shadow:inset 0 -3px 0 var(--signal)}
 .site-nav :focus-visible,.skip-link:focus-visible{outline-color:var(--signal)}
+/* phones: tighter links (5 superuser items fit one row at 390) and the menu gets its own row under the brand */
+@media(max-width:575px){.site-nav .nav-link{padding-inline:calc(var(--s1) * .75)}.site-nav .nav{flex-basis:100%}}
 .breadcrumb{--bs-breadcrumb-divider-color:var(--muted);--bs-breadcrumb-item-active-color:var(--muted);font-size:.9375rem}
 
 /* step strip (project, upload and results pages): done = dark dot with a tick, current = signal dot */
