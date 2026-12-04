@@ -25,10 +25,10 @@ class HomeViewTestCase(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, f'href="{reverse("log_in")}"')
 
-    def test_home_redirects_logged_in_user_to_project_list(self):
+    def test_home_redirects_logged_in_user_to_dashboard(self):
         self.client.force_login(create_user())
         response = self.client.get(self.url)
-        self.assertRedirects(response, reverse('project_list'))
+        self.assertRedirects(response, reverse('dashboard'))
 
 
 class LogInViewTestCase(TestCase):
@@ -51,14 +51,14 @@ class LogInViewTestCase(TestCase):
 
     def test_successful_log_in(self):
         response = self.client.post(self.url, self.data)
-        self.assertRedirects(response, reverse('project_list'))
+        self.assertRedirects(response, reverse('dashboard'))
         self.assertEqual(logged_in_user_id(self.client), self.user.id)
 
     def test_successful_log_in_of_superuser(self):
         superuser = create_user('janedoe', 'Jane', 'Doe', is_superuser=True)
         self.data['username'] = 'janedoe'
         response = self.client.post(self.url, self.data)
-        self.assertRedirects(response, reverse('project_list'))
+        self.assertRedirects(response, reverse('dashboard'))
         self.assertEqual(logged_in_user_id(self.client), superuser.id)
 
     def test_log_in_with_wrong_password(self):
@@ -98,15 +98,15 @@ class LogInViewTestCase(TestCase):
         self.assertContains(response, 'value="johndoe"')
         self.assertNotContains(response, 'WrongPassword123')
 
-    def test_get_log_in_redirects_logged_in_user_to_project_list(self):
+    def test_get_log_in_redirects_logged_in_user_to_dashboard(self):
         self.client.force_login(self.user)
         response = self.client.get(self.url)
-        self.assertRedirects(response, reverse('project_list'))
+        self.assertRedirects(response, reverse('dashboard'))
 
-    def test_post_log_in_redirects_logged_in_user_to_project_list(self):
+    def test_post_log_in_redirects_logged_in_user_to_dashboard(self):
         self.client.force_login(self.user)
         response = self.client.post(self.url, self.data)
-        self.assertRedirects(response, reverse('project_list'))
+        self.assertRedirects(response, reverse('dashboard'))
 
 
 class LogOutViewTestCase(TestCase):

@@ -39,7 +39,7 @@ def profile(request):
         if form.is_valid():
             form.save()
             messages.success(request, 'Your profile has been updated.')
-            return redirect('project_list')
+            return redirect('dashboard')
     else:
         form = ProfileForm(instance=request.user)
     return render(request, 'profile.html', {'form': form})
@@ -55,7 +55,7 @@ def password(request):
             # Changing the password would otherwise log the user out.
             update_session_auth_hash(request, user)
             messages.success(request, 'Your password has been changed.')
-            return redirect('project_list')
+            return redirect('dashboard')
     else:
         form = PasswordForm(request.user)
     return render(request, 'password.html', {'form': form})

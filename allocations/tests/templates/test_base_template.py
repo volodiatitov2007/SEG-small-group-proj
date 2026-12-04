@@ -100,7 +100,7 @@ class BaseTemplateTestCase(TestCase):
         self.assertContains(response, static('allocations/site.css'))
         self.assertContains(response, f'href="{reverse("profile")}"')
         self.assertContains(response, 'Log out')
-        self.assertNotContains(response, f'href="{reverse("dashboard")}"')
+        self.assertContains(response, f'href="{reverse("dashboard")}"')
         self.assertNotContains(response, f'href="{reverse("password")}"')
         self.assertNotContains(response, f'href="{reverse("user_list")}"')
         self.assertNotContains(response, f'href="{reverse("log_in")}"')
@@ -112,7 +112,7 @@ class BaseTemplateTestCase(TestCase):
         self.assertContains(response, f'href="{reverse("profile")}"')
         self.assertContains(response, f'href="{reverse("user_list")}"')
         self.assertContains(response, 'Log out')
-        self.assertNotContains(response, f'href="{reverse("dashboard")}"')
+        self.assertContains(response, f'href="{reverse("dashboard")}"')
         self.assertNotContains(response, f'href="{reverse("password")}"')
 
     def test_projects_is_current_section_on_project_list(self):
@@ -120,6 +120,14 @@ class BaseTemplateTestCase(TestCase):
         response = self.client.get(reverse('project_list'))
         self.assertContains(
             response, f'<a class="nav-link" href="{reverse("project_list")}" aria-current="true">Projects</a>'
+        )
+        self.assertContains(response, 'aria-current="true"', count=1)
+
+    def test_dashboard_is_current_section_on_dashboard(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('dashboard'))
+        self.assertContains(
+            response, f'<a class="nav-link" href="{reverse("dashboard")}" aria-current="true">Dashboard</a>'
         )
         self.assertContains(response, 'aria-current="true"', count=1)
 

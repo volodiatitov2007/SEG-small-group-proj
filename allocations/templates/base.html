@@ -17,6 +17,7 @@
       <a class="navbar-brand me-4" href="{% url 'home' %}">Group Allocation</a>
       <ul class="nav flex-wrap list-unstyled mb-0">
         {% if user.is_authenticated %}
+          <li><a class="nav-link" href="{% url 'dashboard' %}"{% if section == '|dashboard|' %} aria-current="true"{% endif %}>Dashboard</a></li>
           <li><a class="nav-link" href="{% url 'project_list' %}"{% if section in '|project_list|project_create|project_detail|project_update|project_delete|cohort_upload|cohort_detail|policy_list|policy_create|policy_update|run_allocation|run_detail|export_run_csv|' %} aria-current="true"{% endif %}>Projects</a></li>
           {% if user.is_superuser %}
             <li><a class="nav-link" href="{% url 'user_list' %}"{% if section in '|user_list|user_create|user_detail|user_update|user_delete|' %} aria-current="true"{% endif %}>Users</a></li>
