@@ -11,17 +11,17 @@
 <body>
   <a class="visually-hidden-focusable skip-link" href="#main">Skip to main content</a>
   {# Wrapped in | so the checks below match whole URL names only. #}
-  {% with section='|'|add:request.resolver_match.url_name|default:''|add:'|' %}
+  {% with url_name=request.resolver_match.url_name|default:'' %}{% with section='|'|add:url_name|add:'|' %}
   <nav class="site-nav mb-3" aria-label="Main">
     <div class="container d-flex flex-wrap align-items-center justify-content-between py-1">
       <a class="navbar-brand me-4" href="{% url 'home' %}">Group Allocation</a>
       <ul class="nav flex-wrap list-unstyled mb-0">
         {% if user.is_authenticated %}
-          <li><a class="nav-link" href="{% url 'project_list' %}"{% if section in '|project_list|project_create|project_detail|project_update|project_delete|cohort_upload|cohort_detail|policy_list|policy_create|policy_update|run_allocation|run_detail|export_run_csv|' %} aria-current="page"{% endif %}>Projects</a></li>
+          <li><a class="nav-link" href="{% url 'project_list' %}"{% if section in '|project_list|project_create|project_detail|project_update|project_delete|cohort_upload|cohort_detail|policy_list|policy_create|policy_update|run_allocation|run_detail|export_run_csv|' %} aria-current="true"{% endif %}>Projects</a></li>
           {% if user.is_superuser %}
-            <li><a class="nav-link" href="{% url 'user_list' %}"{% if section in '|user_list|user_create|user_detail|user_update|user_delete|' %} aria-current="page"{% endif %}>Users</a></li>
+            <li><a class="nav-link" href="{% url 'user_list' %}"{% if section in '|user_list|user_create|user_detail|user_update|user_delete|' %} aria-current="true"{% endif %}>Users</a></li>
           {% endif %}
-          <li><a class="nav-link" href="{% url 'profile' %}"{% if section in '|profile|password|' %} aria-current="page"{% endif %}>Profile</a></li>
+          <li><a class="nav-link" href="{% url 'profile' %}"{% if section in '|profile|password|' %} aria-current="true"{% endif %}>Profile</a></li>
           <li>
             <form method="post" action="{% url 'log_out' %}">
               {% csrf_token %}
@@ -29,12 +29,12 @@
             </form>
           </li>
         {% else %}
-          <li><a class="nav-link" href="{% url 'log_in' %}"{% if section == '|log_in|' %} aria-current="page"{% endif %}>Log in</a></li>
+          <li><a class="nav-link" href="{% url 'log_in' %}"{% if section == '|log_in|' %} aria-current="true"{% endif %}>Log in</a></li>
         {% endif %}
       </ul>
     </div>
   </nav>
-  {% endwith %}
+  {% endwith %}{% endwith %}
 
   <main id="main" class="container pb-5">
     {% block breadcrumbs %}{% endblock %}

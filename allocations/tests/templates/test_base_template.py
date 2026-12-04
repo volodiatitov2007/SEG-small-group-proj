@@ -119,9 +119,9 @@ class BaseTemplateTestCase(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(reverse('project_list'))
         self.assertContains(
-            response, f'<a class="nav-link" href="{reverse("project_list")}" aria-current="page">Projects</a>'
+            response, f'<a class="nav-link" href="{reverse("project_list")}" aria-current="true">Projects</a>'
         )
-        self.assertContains(response, 'aria-current="page"', count=1)
+        self.assertContains(response, 'aria-current="true"', count=1)
 
     def test_projects_is_current_section_on_project_pages(self):
         project = Project.objects.create(owner=self.user, name='Group project')
@@ -130,9 +130,9 @@ class BaseTemplateTestCase(TestCase):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertContains(
-                    response, f'<a class="nav-link" href="{reverse("project_list")}" aria-current="page">Projects</a>'
+                    response, f'<a class="nav-link" href="{reverse("project_list")}" aria-current="true">Projects</a>'
                 )
-                self.assertContains(response, 'aria-current="page"', count=1)
+                self.assertContains(response, 'aria-current="true"', count=1)
 
     def test_profile_is_current_section_on_profile_and_password(self):
         self.client.force_login(self.user)
@@ -140,15 +140,27 @@ class BaseTemplateTestCase(TestCase):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertContains(
-                    response, f'<a class="nav-link" href="{reverse("profile")}" aria-current="page">Profile</a>'
+                    response, f'<a class="nav-link" href="{reverse("profile")}" aria-current="true">Profile</a>'
                 )
-                self.assertContains(response, 'aria-current="page"', count=1)
+                self.assertContains(response, 'aria-current="true"', count=1)
+
+    def test_missing_page_renders_the_404_page_with_the_menu(self):
+        # A missing URL has no resolver_match, so the menu must not look up url_name on None.
+        with self.settings(DEBUG=False):
+            response = self.client.get('/no-such-page/')
+            self.assertEqual(response.status_code, 404)
+            self.assertTemplateUsed(response, '404.html')
+            self.assertNotContains(response, 'aria-current', status_code=404)
+            self.client.force_login(self.user)
+            response = self.client.get('/no-such-page/')
+            self.assertContains(response, f'href="{reverse("project_list")}"', status_code=404)
+            self.assertNotContains(response, 'aria-current', status_code=404)
 
     def test_users_is_current_section_on_user_pages(self):
         self.client.force_login(self.superuser)
         response = self.client.get(reverse('user_list'))
         self.assertContains(
-            response, f'<a class="nav-link" href="{reverse("user_list")}" aria-current="page">Users</a>'
+            response, f'<a class="nav-link" href="{reverse("user_list")}" aria-current="true">Users</a>'
         )
 
     def test_profile_page_links_to_change_password(self):
