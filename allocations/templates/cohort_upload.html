@@ -67,7 +67,7 @@
           {% if field.errors %}
             <div id="{{ field.auto_id }}_error" class="invalid-feedback d-block">{{ field.errors|join:" " }}</div>
           {% endif %}
-          <div id="{{ field.auto_id }}_helptext" class="form-text">{{ field.help_text }} Example row, with a name column first: "Khan, Rahul",rahul.khan@students.example,57</div>
+          <div id="{{ field.auto_id }}_helptext" class="form-text">{{ field.help_text }} Example row, with a name column first: <samp>"Khan, Rahul",rahul.khan@students.example,57</samp></div>
         </div>
       </div>
     {% endwith %}
