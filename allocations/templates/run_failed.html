@@ -1,11 +1,10 @@
 {% extends 'base.html' %}
 {% block breadcrumbs %}
-  {# The last crumb has no aria-current: the Projects menu link already carries aria-current="page". #}
   <nav aria-label="Breadcrumb">
     <ol class="breadcrumb mb-2">
       <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_detail' run.project_id %}">{{ run.project.name }}</a></li>
-      <li class="breadcrumb-item active">Run, {{ run.created_at|date:"j M Y, H:i" }}</li>
+      <li class="breadcrumb-item active" aria-current="page">Run, {{ run.created_at|date:"j M Y, H:i" }}</li>
     </ol>
   </nav>
 {% endblock %}

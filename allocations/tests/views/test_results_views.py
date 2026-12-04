@@ -357,6 +357,14 @@ class ResultsViewsTestCase(TestCase):
         self.run.save(update_fields=['status'])
         self.assertContains(self.client.get(reverse('run_detail', args=[self.run.pk])), expected)
 
+    def test_run_pages_mark_the_last_breadcrumb_as_the_current_page(self):
+        self.client.force_login(self.owner)
+        url = reverse('run_detail', args=[self.run.pk])
+        self.assertContains(self.client.get(url), 'class="breadcrumb-item active" aria-current="page">Results, ', count=1)
+        self.run.status = AllocationRun.Status.TIMEOUT
+        self.run.save(update_fields=['status'])
+        self.assertContains(self.client.get(url), 'class="breadcrumb-item active" aria-current="page">Run, ', count=1)
+
     def test_each_unmet_rule_links_to_its_team_card_on_the_right_page(self):
         run = AllocationRun.objects.create(
             project=self.project, cohort=self.cohort, status=AllocationRun.Status.OK,
