@@ -265,7 +265,7 @@ class ProjectDetailLayoutTestCase(TestCase):
     def test_breadcrumbs_lead_back_to_projects(self):
         response = self.client.get(self.url)
         self.assertContains(response, f'<li class="breadcrumb-item"><a href="{reverse("project_list")}">Projects</a></li>')
-        self.assertContains(response, '<li class="breadcrumb-item active">SEG 2026</li>')
+        self.assertContains(response, '<li class="breadcrumb-item active" aria-current="page">SEG 2026</li>')
 
     def test_step_strip_marks_the_current_step(self):
         response = self.client.get(self.url)
