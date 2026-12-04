@@ -50,5 +50,19 @@ def policy_update(request, policy_id):
             messages.warning(request, f'This policy has rules the app no longer knows ({unknown}). '
                                       'Saving the form replaces them with the rules chosen below.')
     return render(request, 'policy_form.html', {
-        'form': form, 'project': policy.project, 'title': f'Edit policy {policy.name}',
+        'form': form, 'project': policy.project, 'policy': policy, 'title': f'Edit policy {policy.name}',
     })
+
+
+@login_required
+def policy_delete(request, policy_id):
+    """Ask the owner for confirmation, then delete a policy.
+
+    Each run keeps its own copy of the rules it used, so past runs and their results are not changed.
+    """
+    policy = get_object_or_404(Policy.objects.select_related('project'), pk=policy_id, project__owner=request.user)
+    if request.method == 'POST':
+        policy.delete()
+        messages.success(request, f'Policy {policy.name} has been deleted.')
+        return redirect('policy_list', project_id=policy.project_id)
+    return render(request, 'policy_confirm_delete.html', {'policy': policy})
