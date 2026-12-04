@@ -49,13 +49,17 @@ class CohortDetailViewTestCase(TestCase):
 
     def test_gender_and_ethnicity_are_shown_as_words(self):
         response = self.client.get(self.url)
-        self.assertContains(response, '<td>Woman</td>', html=True)
-        self.assertContains(response, '<td>White</td>', html=True)
+        self.assertContains(response, '<td data-label="Gender">Woman</td>', html=True)
+        self.assertContains(response, '<td data-label="Ethnicity">White</td>', html=True)
 
-    def test_missing_c_score_is_shown_as_a_dash(self):
+    def test_missing_c_score_is_shown_in_words(self):
         Student.objects.filter(email='ada@example.org').update(c_score=None)
         response = self.client.get(self.url)
-        self.assertContains(response, '<td>—</td>', html=True)
+        self.assertContains(
+            response,
+            '<td data-label="C-score" class="text-end"><span class="text-secondary">No c-score</span></td>',
+            html=True,
+        )
 
     def add_students(self, count):
         """Add count more students to the cohort."""
@@ -310,3 +314,88 @@ class ProjectPageCohortsTestCase(TestCase):
         self.assertContains(response, reverse('cohort_detail', args=[newer.id]))
         content = response.content.decode()
         self.assertLess(content.index('newer.csv'), content.index('older.csv'))
+
+
+class CohortPagesLayoutTestCase(TestCase):
+    """Tests of the layout of the upload and cohort pages: breadcrumbs, steps, error links and the student table."""
+
+    def setUp(self):
+        self.user = create_user()
+        self.project = Project.objects.create(name='SEG 2026', owner=self.user)
+        self.cohort = Cohort.objects.create(project=self.project, original_filename='cohort.csv')
+        self.upload_url = reverse('cohort_upload', args=[self.project.id])
+        self.detail_url = reverse('cohort_detail', args=[self.cohort.id])
+        self.client.force_login(self.user)
+
+    def add_student(self, email, **fields):
+        return Student.objects.create(cohort=self.cohort, first_name='Ada', last_name='Lovelace', email=email, **fields)
+
+    def test_upload_page_has_breadcrumbs_and_upload_is_the_current_step(self):
+        response = self.client.get(self.upload_url)
+        self.assertContains(response, f'<a href="{reverse("project_detail", args=[self.project.id])}">SEG 2026</a>', html=True)
+        self.assertContains(
+            response, '<li class="breadcrumb-item active" aria-current="page">Upload cohort</li>', html=True
+        )
+        self.assertContains(response, 'aria-current="step"', count=1)
+        self.assertContains(response, f'href="{self.upload_url}" aria-current="step"')
+
+    def test_upload_page_shows_each_file_in_its_own_card_with_linked_help_text(self):
+        response = self.client.get(self.upload_url)
+        self.assertContains(response, 'class="card-body"', count=2)
+        self.assertContains(response, '(optional, addendum format)')
+        self.assertContains(response, 'Example row')
+        for name in ['id_file', 'id_marks_file']:
+            self.assertContains(response, f'aria-describedby="{name}_helptext"')
+            self.assertContains(response, f'id="{name}_helptext"')
+        self.assertNotContains(response, 'role="alert"')
+
+    def test_invalid_file_is_linked_from_an_error_summary_and_described_by_its_error(self):
+        file = SimpleUploadedFile('cohort.xlsx', b'first_name,last_name,email\n')
+        response = self.client.post(self.upload_url, {'file': file})
+        self.assertContains(response, 'role="alert"', count=1)
+        self.assertContains(response, '<a href="#id_file">Registrations CSV file: Please upload a .csv file.</a>', html=True)
+        self.assertContains(response, 'aria-invalid="true"')
+        self.assertContains(response, 'aria-describedby="id_file_helptext id_file_error"')
+        self.assertContains(
+            response, '<div id="id_file_error" class="invalid-feedback d-block">Please upload a .csv file.</div>', html=True
+        )
+
+    def test_file_error_is_shown_in_an_alert(self):
+        file = SimpleUploadedFile('cohort.csv', b'first_name,last_name\nAda,Lovelace\n')
+        response = self.client.post(self.upload_url, {'file': file})
+        self.assertContains(response, 'role="alert"', count=1)
+        self.assertContains(response, 'Nothing was imported')
+        self.assertContains(response, 'Required column')
+
+    def test_cohort_page_has_breadcrumbs_and_no_step_strip(self):
+        response = self.client.get(self.detail_url)
+        self.assertContains(response, f'<a href="{reverse("project_detail", args=[self.project.id])}">SEG 2026</a>', html=True)
+        self.assertContains(
+            response, '<li class="breadcrumb-item active text-break" aria-current="page">cohort.csv</li>', html=True
+        )
+        self.assertNotContains(response, 'class="steps"')
+
+    def test_student_table_has_no_stripes_and_labels_every_cell(self):
+        self.add_student('ada@example.org', c_score=57)
+        response = self.client.get(self.detail_url)
+        self.assertNotContains(response, 'table-striped')
+        self.assertContains(response, 'table-stack')
+        self.assertContains(response, '<th scope="col" class="text-end">C-score</th>', html=True)
+        self.assertContains(response, '<td data-label="C-score" class="text-end">57</td>', html=True)
+        self.assertEqual(response.content.decode().count('<td data-label='), 5)
+        self.assertNotContains(response, '<td>')
+
+    def test_gender_and_ethnicity_of_0_or_blank_read_not_given(self):
+        self.add_student('zero@example.org', gender=0, ethnicity=0)
+        self.add_student('blank@example.org', gender=None, ethnicity=None)
+        response = self.client.get(self.detail_url)
+        self.assertContains(response, '<td data-label="Gender">Not given</td>', html=True, count=2)
+        self.assertContains(response, '<td data-label="Ethnicity">Not given</td>', html=True, count=2)
+
+    def test_names_of_students_without_a_c_score_are_in_a_details_element_inside_the_callout(self):
+        self.add_student('ada@example.org')
+        response = self.client.get(self.detail_url)
+        content = response.content.decode()
+        callout = content[content.index('class="callout'):]
+        self.assertLess(callout.index('<details>'), callout.index('Ada Lovelace (ada@example.org)'))
+        self.assertContains(response, '<summary>Show the 1 student</summary>', html=True)
