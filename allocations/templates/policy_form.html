@@ -6,7 +6,7 @@
       <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_detail' project.id %}">{{ project.name }}</a></li>
       <li class="breadcrumb-item"><a href="{% url 'policy_list' project.id %}">Allocation policies</a></li>
-      <li class="breadcrumb-item active">{% if form.policy %}Edit policy{% else %}New policy{% endif %}</li>
+      <li class="breadcrumb-item active" aria-current="page">{% if form.policy %}Edit policy{% else %}New policy{% endif %}</li>
     </ol>
   </nav>
 {% endblock %}

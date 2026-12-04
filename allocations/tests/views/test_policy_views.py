@@ -247,5 +247,5 @@ class PolicyViewsTestCase(TestCase):
 
     def test_form_breadcrumb_ends_with_new_or_edit_policy(self):
         self.log_in(self.owner)
-        self.assertContains(self.client.get(self.create_url), '<li class="breadcrumb-item active">New policy</li>', html=True)
-        self.assertContains(self.client.get(self.edit_url), '<li class="breadcrumb-item active">Edit policy</li>', html=True)
+        self.assertContains(self.client.get(self.create_url), '<li class="breadcrumb-item active" aria-current="page">New policy</li>', html=True)
+        self.assertContains(self.client.get(self.edit_url), '<li class="breadcrumb-item active" aria-current="page">Edit policy</li>', html=True)
