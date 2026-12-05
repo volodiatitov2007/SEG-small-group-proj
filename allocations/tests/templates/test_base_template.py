@@ -5,7 +5,7 @@ from django.templatetags.static import static
 from django.test import TestCase
 from django.urls import reverse
 
-from allocations.models import Project
+from allocations.models import Cohort, Project
 from allocations.tests.helpers import create_superuser, create_user
 
 TEMPLATES_FOLDER = Path(settings.BASE_DIR) / 'allocations' / 'templates'
@@ -134,7 +134,12 @@ class BaseTemplateTestCase(TestCase):
     def test_projects_is_current_section_on_project_pages(self):
         project = Project.objects.create(owner=self.user, name='Group project')
         self.client.force_login(self.user)
-        for url in [reverse('project_detail', args=[project.id]), reverse('policy_list', args=[project.id])]:
+        cohort = Cohort.objects.create(project=project, original_filename='students.csv', columns=[])
+        for url in [
+            reverse('project_detail', args=[project.id]),
+            reverse('policy_list', args=[project.id]),
+            reverse('cohort_delete', args=[cohort.id]),
+        ]:
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertContains(

@@ -7,7 +7,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
-from allocations.models import Cohort, Project, Student
+from allocations.models import AllocationRun, Cohort, Project, Student
 from allocations.tests.helpers import create_superuser, create_user, log_in_url_for, messages_in
 
 FIXTURES = Path(__file__).resolve().parent.parent / 'fixtures' / 'csv'
@@ -139,6 +139,73 @@ class CohortMissingCScoresTestCase(TestCase):
         self.client.get(self.url)
         response = self.client.get(self.url)
         self.assertContains(response, '1 student has no c-score.')
+
+
+
+class CohortDeleteViewTestCase(TestCase):
+    """Tests of deleting a cohort."""
+
+    def setUp(self):
+        self.user = create_user()
+        self.project = Project.objects.create(name='SEG 2026', owner=self.user)
+        self.cohort = Cohort.objects.create(project=self.project, original_filename='cohort.csv')
+        Student.objects.create(cohort=self.cohort, first_name='Ada', last_name='Lovelace', email='ada@example.org')
+        self.url = reverse('cohort_delete', args=[self.cohort.id])
+        self.client.force_login(self.user)
+
+    def add_run(self):
+        AllocationRun.objects.create(project=self.project, cohort=self.cohort, status=AllocationRun.Status.OK)
+
+    def test_cohort_delete_url(self):
+        self.assertEqual(self.url, f'/cohorts/{self.cohort.id}/delete/')
+
+    def test_logged_out_user_is_redirected_to_log_in(self):
+        self.client.logout()
+        response = self.client.get(self.url)
+        self.assertRedirects(response, log_in_url_for(self.url))
+
+    def test_cohort_page_links_to_delete(self):
+        response = self.client.get(reverse('cohort_detail', args=[self.cohort.id]))
+        self.assertContains(response, self.url)
+
+    def test_get_asks_for_confirmation_and_deletes_nothing(self):
+        response = self.client.get(self.url)
+        self.assertTemplateUsed(response, 'cohort_confirm_delete.html')
+        self.assertContains(response, 'Are you sure you want to delete cohort.csv and its 1 student?')
+        self.assertTrue(Cohort.objects.exists())
+
+    def test_post_deletes_the_cohort_and_its_students(self):
+        self.client.post(self.url)
+        self.assertFalse(Cohort.objects.exists())
+        self.assertFalse(Student.objects.exists())
+
+    def test_post_redirects_to_the_project_with_a_message(self):
+        response = self.client.post(self.url, follow=True)
+        self.assertRedirects(response, reverse('project_detail', args=[self.project.id]))
+        self.assertIn('Cohort cohort.csv has been deleted.', messages_in(response))
+
+    def test_cohort_used_by_a_run_explains_why_it_cannot_be_deleted(self):
+        self.add_run()
+        response = self.client.get(self.url)
+        self.assertContains(response, 'is used by 1 allocation run, so it can')
+        self.assertNotContains(response, f'action="{self.url}"')
+
+    def test_post_does_not_delete_a_cohort_used_by_a_run(self):
+        self.add_run()
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(Cohort.objects.exists())
+
+    def test_other_users_cohort_gives_404_and_is_not_deleted(self):
+        other_project = Project.objects.create(name='Theirs', owner=create_superuser())
+        other_cohort = Cohort.objects.create(project=other_project, original_filename='theirs.csv')
+        response = self.client.post(reverse('cohort_delete', args=[other_cohort.id]))
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(Cohort.objects.filter(pk=other_cohort.pk).exists())
+
+    def test_missing_cohort_gives_404(self):
+        response = self.client.get(reverse('cohort_delete', args=[999]))
+        self.assertEqual(response.status_code, 404)
 
 
 class CohortUploadViewTestCase(TestCase):
