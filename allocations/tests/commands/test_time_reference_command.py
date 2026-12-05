@@ -16,10 +16,10 @@ class TimeReferenceCommandTestCase(TestCase):
 
     def test_sample_cohort_is_allocated_under_thirty_seconds_and_the_time_is_printed(self):
         output = self.run_command()
-        self.assertIn('Rules: team_size, gender', output)
+        self.assertIn('Rules: team_size, gender, ethnicity, attainment', output)
         self.assertIn('Students: 300 imported, 0 rows skipped', output)
         self.assertIn('Status: ok.', output)
-        self.assertRegex(output, r'Time: \d+\.\d\d s \(limit 30 s\)')
+        self.assertRegex(output, r'Time: \d+\.\d\d s for allocate\(\) only \(limit 30 s\)')
 
     def test_cohort_that_cannot_fill_teams_of_four_to_five_fails_with_a_message(self):
         path = self.write_csv('first_name,last_name,email,gender\nA,One,a@example.org,1\nB,Two,b@example.org,2\n')
