@@ -1,11 +1,14 @@
 from pathlib import Path
 
 from django.conf import settings
+from django.templatetags.static import static
 from django.test import TestCase
 from django.urls import reverse
 
+from allocations.models import Cohort, Project
 from allocations.tests.helpers import create_superuser, create_user
 
+BOOTSTRAP_CDN = 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css'
 TEMPLATES_FOLDER = Path(settings.BASE_DIR) / 'allocations' / 'templates'
 
 
@@ -20,6 +23,7 @@ class BaseTemplateTestCase(TestCase):
         """The URL of every page of the application."""
         return [
             reverse('dashboard'),
+            reverse('project_list'),
             reverse('profile'),
             reverse('password'),
             reverse('user_list'),
@@ -42,9 +46,29 @@ class BaseTemplateTestCase(TestCase):
                 response = self.client.get(url)
                 self.assertTemplateUsed(response, 'base.html')
 
-    def test_pages_use_bootstrap_css(self):
+    def test_pages_use_bootstrap_cdn_then_site_css(self):
         response = self.client.get(reverse('home'))
-        self.assertContains(response, 'bootstrap.min.css')
+        html = response.content.decode()
+        bootstrap = html.index(BOOTSTRAP_CDN)
+        site_css = html.index(static('allocations/site.css'))
+        self.assertLess(bootstrap, site_css)
+
+    def test_bootstrap_is_not_a_static_file(self):
+        # The brief does not allow Bootstrap as static files.
+        static_folder = Path(settings.BASE_DIR) / 'allocations' / 'static'
+        self.assertEqual(list(static_folder.rglob('bootstrap*')), [])
+
+    def test_pages_load_no_fonts_from_other_hosts(self):
+        response = self.client.get(reverse('home'))
+        self.assertNotContains(response, 'fonts.googleapis')
+
+    def test_pages_have_skip_link_to_main(self):
+        response = self.client.get(reverse('home'))
+        self.assertContains(response, 'href="#main"')
+        self.assertContains(response, '<main id="main"')
+
+    def test_base_template_has_no_inline_styles(self):
+        self.assertNotIn('style="', (TEMPLATES_FOLDER / 'base.html').read_text())
 
     def test_pages_do_not_contain_javascript(self):
         self.client.force_login(self.superuser)
@@ -76,28 +100,97 @@ class BaseTemplateTestCase(TestCase):
 
     def test_menu_of_normal_user(self):
         self.client.force_login(self.user)
-        response = self.client.get(reverse('dashboard'))
-        self.assertContains(response, f'href="{reverse("dashboard")}"')
+        response = self.client.get(reverse('project_list'))
         self.assertContains(response, f'href="{reverse("project_list")}"')
+        self.assertContains(response, static('allocations/site.css'))
         self.assertContains(response, f'href="{reverse("profile")}"')
-        self.assertContains(response, f'href="{reverse("password")}"')
         self.assertContains(response, 'Log out')
+        self.assertContains(response, f'href="{reverse("dashboard")}"')
+        self.assertNotContains(response, f'href="{reverse("password")}"')
         self.assertNotContains(response, f'href="{reverse("user_list")}"')
         self.assertNotContains(response, f'href="{reverse("log_in")}"')
 
     def test_menu_of_superuser_also_has_users_option(self):
         self.client.force_login(self.superuser)
-        response = self.client.get(reverse('dashboard'))
-        self.assertContains(response, f'href="{reverse("dashboard")}"')
+        response = self.client.get(reverse('project_list'))
         self.assertContains(response, f'href="{reverse("project_list")}"')
         self.assertContains(response, f'href="{reverse("profile")}"')
-        self.assertContains(response, f'href="{reverse("password")}"')
         self.assertContains(response, f'href="{reverse("user_list")}"')
         self.assertContains(response, 'Log out')
+        self.assertContains(response, f'href="{reverse("dashboard")}"')
+        self.assertNotContains(response, f'href="{reverse("password")}"')
+
+    def test_projects_is_current_section_on_project_list(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('project_list'))
+        self.assertContains(
+            response, f'<a class="nav-link" href="{reverse("project_list")}" aria-current="true">Projects</a>'
+        )
+        self.assertContains(response, 'aria-current="true"', count=1)
+
+    def test_dashboard_is_current_section_on_dashboard(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('dashboard'))
+        self.assertContains(
+            response, f'<a class="nav-link" href="{reverse("dashboard")}" aria-current="true">Dashboard</a>'
+        )
+        self.assertContains(response, 'aria-current="true"', count=1)
+
+    def test_projects_is_current_section_on_project_pages(self):
+        project = Project.objects.create(owner=self.user, name='Group project')
+        self.client.force_login(self.user)
+        cohort = Cohort.objects.create(project=project, original_filename='students.csv', columns=[])
+        for url in [
+            reverse('project_detail', args=[project.id]),
+            reverse('policy_list', args=[project.id]),
+            reverse('cohort_delete', args=[cohort.id]),
+        ]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(
+                    response, f'<a class="nav-link" href="{reverse("project_list")}" aria-current="true">Projects</a>'
+                )
+                self.assertContains(response, 'aria-current="true"', count=1)
+
+    def test_profile_is_current_section_on_profile_and_password(self):
+        self.client.force_login(self.user)
+        for url in [reverse('profile'), reverse('password')]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(
+                    response, f'<a class="nav-link" href="{reverse("profile")}" aria-current="true">Profile</a>'
+                )
+                self.assertContains(response, 'aria-current="true"', count=1)
+
+    def test_missing_page_renders_the_404_page_with_the_menu(self):
+        # A missing URL has no resolver_match, so the menu must not look up url_name on None.
+        with self.settings(DEBUG=False):
+            response = self.client.get('/no-such-page/')
+            self.assertEqual(response.status_code, 404)
+            self.assertTemplateUsed(response, '404.html')
+            self.assertNotContains(response, 'aria-current', status_code=404)
+            self.client.force_login(self.user)
+            response = self.client.get('/no-such-page/')
+            self.assertContains(response, f'href="{reverse("project_list")}"', status_code=404)
+            self.assertNotContains(response, 'aria-current', status_code=404)
+
+    def test_users_is_current_section_on_user_pages(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse('user_list'))
+        self.assertContains(
+            response, f'<a class="nav-link" href="{reverse("user_list")}" aria-current="true">Users</a>'
+        )
+
+    def test_profile_page_links_to_change_password(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('profile'))
+        self.assertContains(
+            response, f'<a class="btn btn-outline-secondary" href="{reverse("password")}">Change password</a>'
+        )
 
     def test_log_out_menu_option_is_a_post_form(self):
         self.client.force_login(self.user)
-        response = self.client.get(reverse('dashboard'))
+        response = self.client.get(reverse('project_list'))
         self.assertContains(response, f'<form method="post" action="{reverse("log_out")}">')
         self.assertContains(response, 'csrfmiddlewaretoken')
 
