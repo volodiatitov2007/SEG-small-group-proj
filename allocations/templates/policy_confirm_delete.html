@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <h1>Delete policy</h1>
+  <p>Are you sure you want to delete the policy {{ policy.name }}? This cannot be undone.</p>
+  <p>Past allocation runs that used it are kept, with the rules they were run with.</p>
+  <form method="post" action="{% url 'policy_delete' policy.id %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger">Delete</button>
+    <a class="btn btn-secondary" href="{% url 'policy_update' policy.id %}">Cancel</a>
+  </form>
+{% endblock %}
