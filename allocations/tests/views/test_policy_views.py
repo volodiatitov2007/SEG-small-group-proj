@@ -1,8 +1,13 @@
+import re
+from unittest import mock
+
+from django import forms
 from django.test import TestCase
 from django.urls import reverse
 
+from allocations.forms import PolicyForm
 from allocations.models import Policy, Project
-from allocations.policies import AttainmentSpreadRule, GenderRule, TeamSizeRule
+from allocations.policies import AttainmentSpreadRule, EthnicityRule, GenderRule, TeamSizeRule
 from allocations.tests.helpers import PASSWORD, create_user, log_in_url_for, messages_in
 
 
@@ -40,7 +45,7 @@ class PolicyViewsTestCase(TestCase):
         response = self.client.get(self.list_url)
         self.assertTemplateUsed(response, 'policy_list.html')
         self.assertContains(response, 'Reference')
-        self.assertContains(response, 'Team size 4-5 (hard)')
+        self.assertContains(response, '<td data-label="Team size">4 to 5</td>', html=True)
         self.assertContains(response, 'Gender representation (soft, priority 1)')
         self.assertContains(response, self.edit_url)
 
@@ -137,3 +142,110 @@ class PolicyViewsTestCase(TestCase):
         self.log_in(self.owner)
         response = self.client.get(reverse('project_detail', kwargs={'project_id': self.project.id}))
         self.assertContains(response, self.list_url)
+
+    def switch_labels(self, response):
+        return re.findall(r'<label class="switch-row form-switch[^"]*"[^>]*>(.*?)</label>', response.content.decode(), re.S)
+
+    def test_list_edit_buttons_name_their_policy(self):
+        self.log_in(self.owner)
+        response = self.client.get(self.list_url)
+        self.assertContains(response, 'Edit<span class="visually-hidden"> Reference</span>', html=True)
+        self.assertContains(response, 'class="btn btn-outline-secondary btn-sm"')
+
+    def test_list_puts_rules_in_priority_order_with_the_priority_in_words(self):
+        self.policy.rules = [
+            TeamSizeRule(4, 5).to_dict(), GenderRule(priority=3).to_dict(),
+            EthnicityRule(priority=2).to_dict(), AttainmentSpreadRule(priority=1).to_dict(),
+        ]
+        self.policy.save()
+        self.log_in(self.owner)
+        text = re.sub(r'<[^>]+>', '', self.client.get(self.list_url).content.decode())
+        lines = [text.index(start) for start in ('High: Attainment spread', 'Medium: Ethnicity', 'Low: Gender representation')]
+        self.assertEqual(lines, sorted(lines))
+
+    def test_list_says_when_a_policy_has_no_soft_rules(self):
+        self.policy.rules = [TeamSizeRule(4, 5).to_dict()]
+        self.policy.save()
+        self.log_in(self.owner)
+        self.assertContains(self.client.get(self.list_url), 'No soft rules')
+
+    def test_list_and_form_have_breadcrumbs(self):
+        self.log_in(self.owner)
+        for url in (self.list_url, self.create_url, self.edit_url):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, 'aria-label="Breadcrumb"')
+                self.assertContains(response, reverse('project_detail', kwargs={'project_id': self.project.id}))
+        self.assertContains(self.client.get(self.edit_url), f'href="{self.list_url}"')
+
+    def test_form_renders_every_field(self):
+        self.log_in(self.owner)
+        for url in (self.create_url, self.edit_url):
+            response = self.client.get(url)
+            for name in response.context['form'].fields:
+                with self.subTest(url=url, field=name):
+                    self.assertContains(response, f'name="{name}"')
+
+    def test_form_shows_on_and_off_as_text_inside_each_switch_label(self):
+        self.log_in(self.owner)
+        response = self.client.get(self.edit_url)
+        checkboxes = [name for name, field in response.context['form'].fields.items()
+                      if isinstance(field.widget, forms.CheckboxInput)]
+        labels = self.switch_labels(response)
+        self.assertEqual(len(labels), len(checkboxes))
+        for name, label in zip(checkboxes, labels):
+            with self.subTest(field=name):
+                self.assertIn(f'name="{name}"', label)
+                self.assertIn('<span class="state-on" aria-hidden="true">ON</span>', label)
+                self.assertIn('<span class="state-off" aria-hidden="true">OFF</span>', label)
+        self.assertRegex(labels[0], r'name="use_gender_rule"[^>]*checked')
+        self.assertNotRegex(labels[1], r'name="use_ethnicity_rule"[^>]*checked')
+
+    def test_form_shows_a_soft_rule_added_to_the_form_without_template_changes(self):
+        extra = {
+            'use_extra_rule': forms.BooleanField(label='Use the extra rule', required=False, help_text='Extra help.'),
+            'extra_priority': forms.TypedChoiceField(label='Extra rule priority', choices=[(1, '1 (high)')], coerce=int),
+        }
+        self.log_in(self.owner)
+        with mock.patch.dict(PolicyForm.base_fields, extra):
+            response = self.client.get(self.create_url)
+        labels = self.switch_labels(response)
+        self.assertIn('name="use_extra_rule"', labels[-1])
+        self.assertContains(response, 'id="id_use_extra_rule_helptext"')
+        self.assertContains(response, '<select class="form-select" name="extra_priority"')
+
+    def test_priority_selects_keep_the_chosen_value(self):
+        self.log_in(self.owner)
+        response = self.client.get(self.edit_url)
+        self.assertContains(response, '<select class="form-select" name="gender_priority" id="id_gender_priority" required>')
+        self.assertContains(response, '<option value="1" selected>1 (high)</option>', html=True)
+
+    def test_invalid_form_shows_an_error_summary_linked_to_the_field(self):
+        self.log_in(self.owner)
+        response = self.client.post(self.create_url, {**self.data, 'min_size': 5, 'max_size': 4})
+        self.assertContains(response, 'role="alert"')
+        self.assertContains(response, 'href="#id_max_size"')
+        self.assertContains(response, 'aria-describedby="id_max_size_error"')
+        self.assertContains(response, 'id="id_max_size_error"')
+        self.assertContains(response, 'aria-invalid="true"')
+
+    def test_form_help_texts_are_linked_to_their_fields(self):
+        self.log_in(self.owner)
+        response = self.client.get(self.create_url)
+        self.assertContains(response, 'aria-describedby="id_use_gender_rule_helptext"')
+        self.assertContains(response, 'id="id_use_gender_rule_helptext"')
+
+    def test_priority_labels_are_short_but_name_their_rule_for_screen_readers(self):
+        self.log_in(self.owner)
+        response = self.client.get(self.create_url)
+        self.assertContains(
+            response,
+            '<label class="form-label" for="id_gender_priority">Priority'
+            '<span class="visually-hidden"> for the gender rule</span></label>',
+            html=True,
+        )
+
+    def test_form_breadcrumb_ends_with_new_or_edit_policy(self):
+        self.log_in(self.owner)
+        self.assertContains(self.client.get(self.create_url), '<li class="breadcrumb-item active" aria-current="page">New policy</li>', html=True)
+        self.assertContains(self.client.get(self.edit_url), '<li class="breadcrumb-item active" aria-current="page">Edit policy</li>', html=True)
