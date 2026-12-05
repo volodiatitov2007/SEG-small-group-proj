@@ -8,6 +8,7 @@ from django.urls import reverse
 from allocations.models import Cohort, Project
 from allocations.tests.helpers import create_superuser, create_user
 
+BOOTSTRAP_CDN = 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css'
 TEMPLATES_FOLDER = Path(settings.BASE_DIR) / 'allocations' / 'templates'
 
 
@@ -45,16 +46,20 @@ class BaseTemplateTestCase(TestCase):
                 response = self.client.get(url)
                 self.assertTemplateUsed(response, 'base.html')
 
-    def test_pages_use_local_bootstrap_css_then_site_css(self):
+    def test_pages_use_bootstrap_cdn_then_site_css(self):
         response = self.client.get(reverse('home'))
         html = response.content.decode()
-        bootstrap = html.index(static('allocations/bootstrap-5.3.3.min.css'))
+        bootstrap = html.index(BOOTSTRAP_CDN)
         site_css = html.index(static('allocations/site.css'))
         self.assertLess(bootstrap, site_css)
 
-    def test_pages_load_nothing_from_other_hosts(self):
+    def test_bootstrap_is_not_a_static_file(self):
+        # The brief does not allow Bootstrap as static files.
+        static_folder = Path(settings.BASE_DIR) / 'allocations' / 'static'
+        self.assertEqual(list(static_folder.rglob('bootstrap*')), [])
+
+    def test_pages_load_no_fonts_from_other_hosts(self):
         response = self.client.get(reverse('home'))
-        self.assertNotContains(response, 'cdn.jsdelivr')
         self.assertNotContains(response, 'fonts.googleapis')
 
     def test_pages_have_skip_link_to_main(self):
