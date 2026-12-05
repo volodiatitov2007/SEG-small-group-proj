@@ -51,3 +51,19 @@ def cohort_detail(request, cohort_id):
         'upload': upload,
         'missing_c_scores': missing_c_scores,
     })
+
+
+@login_required
+def cohort_delete(request, cohort_id):
+    """Ask the owner for confirmation, then delete a cohort that no allocation run uses."""
+    cohort = get_object_or_404(Cohort, pk=cohort_id, project__owner=request.user)
+    run_count = cohort.runs.count()
+    if request.method == 'POST' and run_count == 0:
+        cohort.delete()
+        messages.success(request, f'Cohort {cohort.original_filename} has been deleted.')
+        return redirect('project_detail', project_id=cohort.project_id)
+    return render(request, 'cohort_confirm_delete.html', {
+        'cohort': cohort,
+        'run_count': run_count,
+        'student_count': cohort.students.count(),
+    })
