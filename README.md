@@ -21,14 +21,27 @@ python3.12 -m venv venv
 source venv/bin/activate          # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py seed             # Adds sample users
+python manage.py seed             # Adds sample users and the demo project
 python manage.py runserver
 ```
 
 Then open <http://127.0.0.1:8000/> and log in as `janedoe` (a superuser) or
 `johndoe` (a normal user). Both have the password `Allocation123`.
 
-Run `python manage.py unseed` to delete all users again.
+Run `python manage.py unseed` to delete all users again. This also deletes the
+demo project, because a user's projects are deleted with them.
+
+## Run the demo
+
+`python manage.py seed` also creates the project "Demo 2026" for `johndoe`. It
+holds the 300 sample students from the KEATS sample files (registrations and
+marks), a policy called "Reference policy", and one finished allocation run.
+You can also create just the demo project with `python manage.py seed_demo`.
+It is safe to run twice: the second run changes nothing.
+
+Log in as `johndoe`, open Projects, then Demo 2026. From there you can open the
+cohort, look at the policy, see the finished run, run a new allocation and
+download the result as a CSV file.
 
 ## Tests
 
