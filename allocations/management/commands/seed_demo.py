@@ -1,0 +1,48 @@
+"""Fill the database with a demo project: the 300 sample students and the reference policy."""
+from pathlib import Path
+
+from django.core.management.base import BaseCommand, CommandError
+
+from allocations.cohort_import import save_cohort
+from allocations.csv_import import parse_upload
+from allocations.management.commands.time_reference import SAMPLE_MARKS, SAMPLE_REGISTRATIONS, reference_rules
+from allocations.models import Policy, Project, User
+
+OWNER_USERNAME = 'johndoe'
+PROJECT_NAME = 'Demo 2026'
+POLICY_NAME = 'Reference policy'
+
+
+class Command(BaseCommand):
+    help = 'Create the demo project "Demo 2026" for johndoe, with the 300 sample students and the reference policy.'
+
+    def add_arguments(self, parser):
+        parser.add_argument('--registrations', default=str(SAMPLE_REGISTRATIONS), help='KEATS registrations file.')
+        parser.add_argument('--marks', default=str(SAMPLE_MARKS), help='KEATS marks file.')
+
+    def handle(self, *args, **options):
+        try:
+            owner = User.objects.get(username=OWNER_USERNAME)
+        except User.DoesNotExist:
+            raise CommandError(f'The user "{OWNER_USERNAME}" does not exist. Run "python manage.py seed" first.')
+
+        project, _ = Project.objects.get_or_create(name=PROJECT_NAME, owner=owner)
+        Policy.objects.get_or_create(
+            project=project, name=POLICY_NAME, defaults={'rules': [rule.to_dict() for rule in reference_rules()]},
+        )
+        if project.cohorts.exists():
+            self.stdout.write(f'"{PROJECT_NAME}" already has a cohort, so nothing was added.')
+            return
+
+        # The same parser as the upload page, so the demo data goes through the real checks.
+        with open(options['registrations'], 'rb') as cohort_file, open(options['marks'], 'rb') as marks_file:
+            result = parse_upload(cohort_file, marks_file)
+        if result.file_errors:
+            raise CommandError(' '.join(problem.message for problem in result.file_errors))
+
+        save_cohort(project, Path(options['registrations']).name, result)
+        skipped = len({problem.row_number for problem in result.bad_rows})
+        self.stdout.write(
+            f'Seeded "{PROJECT_NAME}" for {OWNER_USERNAME}: '
+            f'imported {len(result.rows)}, warnings {len(result.warnings)}, skipped {skipped}.'
+        )
