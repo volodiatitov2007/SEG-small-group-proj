@@ -1,50 +1,116 @@
 {% extends 'base.html' %}
 {% load student_labels %}
+{% block breadcrumbs %}
+  <nav aria-label="Breadcrumb">
+    <ol class="breadcrumb mb-2">
+      <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_detail' run.project_id %}">{{ run.project.name }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Results, {{ run.created_at|date:"j M Y, H:i" }}</li>
+    </ol>
+  </nav>
+{% endblock %}
 {% block content %}
-  <div class="d-flex justify-content-between align-items-start">
-    <div><h1>{{ run.project.name }}: results</h1><p>{{ run.cohort.original_filename }} | {{ run.created_at }}</p></div>
-    <a class="btn btn-primary" href="{% url 'export_run_csv' run.pk %}">Download CSV</a>
+  <nav aria-label="Allocation steps">
+    <ol class="steps">
+      <li><a href="{% url 'cohort_upload' run.project_id %}" class="is-done"><span class="n" aria-hidden="true">&#10003;</span>Upload<span class="visually-hidden">, done</span></a></li>
+      <li><a href="{% url 'policy_list' run.project_id %}" class="is-done"><span class="n" aria-hidden="true">&#10003;</span>Policy<span class="visually-hidden">, done</span></a></li>
+      <li><a href="{% url 'project_detail' run.project_id %}#run-h" class="is-done"><span class="n" aria-hidden="true">&#10003;</span>Run<span class="visually-hidden">, done</span></a></li>
+      <li><a href="#main" aria-current="step"><span class="n" aria-hidden="true">4</span>Results<span class="visually-hidden">, current step</span></a></li>
+    </ol>
+  </nav>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <h1 class="mb-1">Allocation results</h1>
+      <p class="text-secondary mb-0"><span class="text-break">{{ run.cohort.original_filename }}</span>, run on {{ run.created_at|date:"j M Y, H:i" }}</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-primary" href="{% url 'export_run_csv' run.pk %}">Download CSV</a>
+      <a class="btn btn-outline-secondary" href="{% url 'project_detail' run.project_id %}">Back to project</a>
+    </div>
   </div>
-  <section class="card card-body mb-3">
-    <h2 class="h5">Summary</h2>
-    <p class="mb-1 {% if allocated_count != student_count %}text-danger fw-bold{% endif %}">
-      {{ allocated_count }} of {{ student_count }} students allocated across {{ team_count }} teams.
-      {% if allocated_count < student_count %}<span>(Some students were left out.)</span>
-      {% elif allocated_count > student_count %}<span>(The allocation contains more memberships than students.)</span>{% endif %}
-    </p>
-    <p class="mb-1">Policy used:</p>
-    {% if policy_lines %}<ul>{% for line in policy_lines %}<li>{{ line }}</li>{% endfor %}</ul>
-    {% else %}<p class="text-muted">No policy details recorded.</p>{% endif %}
-    {% if unmet_rule_count %}<p class="mb-0">{{ unmet_rule_count }} unmet rule{{ unmet_rule_count|pluralize }}.</p>
-    {% else %}<p class="mb-0">All soft rules met.</p>{% endif %}
+
+  <section class="card mb-3" aria-labelledby="sum-h">
+    <div class="card-body">
+      <h2 id="sum-h" class="visually-hidden">Summary</h2>
+      <div class="row g-4">
+        <div class="col-6 col-md-4"><div class="stat"><div class="stat-num">{{ allocated_count }} <span class="fs-6 fw-normal text-secondary">of {{ student_count }}</span></div>Students allocated</div></div>
+        <div class="col-6 col-md-4"><div class="stat"><div class="stat-num">{{ team_count }}</div>Teams</div></div>
+        <div class="col-12 col-md-4"><div class="stat{% if unmet_rule_count %} is-warn{% endif %}"><div class="stat-num">{{ unmet_rule_count }}</div>Unmet rule{{ unmet_rule_count|pluralize }}</div></div>
+      </div>
+      <p class="mt-3 mb-1 {% if allocated_count != student_count %}text-danger fw-bold{% endif %}">
+        {{ allocated_count }} of {{ student_count }} students allocated across {{ team_count }} teams.
+        {% if allocated_count < student_count %}<span>(Some students were left out.)</span>
+        {% elif allocated_count > student_count %}<span>(The allocation contains more memberships than students.)</span>{% endif %}
+      </p>
+      {% if policy_lines %}
+        <p class="mb-0 text-secondary">Policy used: {% for line in policy_lines %}{{ line }}{% if not forloop.last %}. {% endif %}{% endfor %}.</p>
+      {% else %}
+        <p class="mb-0 text-secondary">No policy details recorded.</p>
+      {% endif %}
+    </div>
   </section>
-  <section class="mb-4"><h2 class="h5">Unmet rules</h2>
-    {% if unmet_rule_groups %}
-      {% for group in unmet_rule_groups %}
-        <h3 class="h6 mt-3">{{ group.label }}</h3>
-        <ul class="list-group">{% for violation in group.violations %}
-          <li class="list-group-item list-group-item-warning">{{ violation.message }}</li>
-        {% endfor %}</ul>
+
+  {% if unmet_rule_groups %}
+    {% with teams=team_page.paginator.object_list per_page=team_page.paginator.per_page %}
+    <section class="card mb-4" aria-label="Unmet rules">
+      <details class="px-3">
+        <summary>Unmet rules ({{ unmet_rule_count }}), grouped by rule</summary>
+        <div class="pb-3">
+          {% for group in unmet_rule_groups %}
+            <h3 class="h6 mt-3 mb-1">{{ group.label }} <span class="fw-normal">({{ group.violations|length }} unmet)</span></h3>
+            <ul class="mb-0 ps-3">
+              {% for violation in group.violations %}
+                {# Rows are the view's (pk, name) list in page order. Page = floor(index / per_page) + 1, written as round((2*index + per_page + 1) / (2*per_page)) because widthratio rounds and this never lands on .5. ifchanged keeps only the first match if two teams share a name. #}
+                {# shortcut: scans every team for each unmet rule, fine for a few hundred teams; move it to the view if runs get much larger. #}
+                <li>{% if violation.team %}<a href="{% for row in teams %}{% if row.1 == violation.team %}{% ifchanged violation.team %}?page={% widthratio forloop.counter0|add:forloop.counter0|add:per_page|add:1 per_page|add:per_page 1 %}#team-{{ row.0 }}{% endifchanged %}{% endif %}{% endfor %}">{{ violation.message }}</a>{% else %}{{ violation.message }}{% endif %}</li>
+              {% endfor %}
+            </ul>
+          {% endfor %}
+        </div>
+      </details>
+    </section>
+    {% endwith %}
+  {% endif %}
+
+  <h2 class="mb-2">Teams</h2>
+  {% if teams %}
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+      {% for team in teams %}
+        <div class="col">
+          <section class="card h-100 team-card" id="team-{{ team.pk }}" aria-labelledby="team-{{ team.pk }}-h">
+            <div class="card-header d-flex justify-content-between align-items-center gap-2">
+              <h3 id="team-{{ team.pk }}-h" class="h6 mb-0">{{ team.name }} <span class="fw-normal">({{ team.member_count }})</span></h3>
+              {% if team.has_violation %}<span class="badge badge-warn">Rule unmet</span>{% endif %}
+            </div>
+            <div class="card-body py-2">
+              {% for membership in team.members.all %}
+                <div class="member"><span class="avatar" aria-hidden="true">{{ membership.student.first_name|first|upper }}{{ membership.student.last_name|first|upper }}</span><span class="who">{{ membership.student.first_name }} {{ membership.student.last_name }}</span><span class="score">{% if membership.student.c_score is None %}No c-score{% else %}{{ membership.student.c_score }}{% endif %}</span></div>
+              {% endfor %}
+              <details>
+                <summary>Details<span class="visually-hidden"> for {{ team.name }}</span></summary>
+                <table class="table table-sm table-stack small mb-2">
+                  <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Gender</th><th scope="col">Ethnicity</th></tr></thead>
+                  <tbody>{% for membership in team.members.all %}<tr>
+                    <td data-label="Name">{{ membership.student.first_name }} {{ membership.student.last_name }}</td>
+                    <td data-label="Email" class="text-break">{{ membership.student.email }}</td>
+                    <td data-label="Gender">{{ membership.student.gender|gender_label }}</td>
+                    <td data-label="Ethnicity">{{ membership.student.ethnicity|ethnicity_label }}</td>
+                  </tr>{% endfor %}</tbody>
+                </table>
+              </details>
+            </div>
+          </section>
+        </div>
       {% endfor %}
-    {% else %}<p class="text-muted">All soft rules met.</p>{% endif %}
-  </section>
-  <h2 class="h5">Teams</h2>
-  {% for team in teams %}<section class="mb-3">
-    <h3 class="h6">{{ team.name }} <span class="text-muted">({{ team.member_count }})</span>{% if team.has_violation %} <span class="badge text-bg-warning">Rule unmet</span>{% endif %}</h3>
-    <div class="table-responsive"><table class="table table-sm">
-      <thead><tr><th>Name</th><th>Email</th><th>Gender</th><th>Ethnicity</th><th>C-score</th></tr></thead>
-      <tbody>{% for membership in team.members.all %}<tr>
-        <td>{{ membership.student.first_name }} {{ membership.student.last_name }}</td>
-        <td>{{ membership.student.email }}</td>
-        <td>{{ membership.student.gender|gender_label }}</td>
-        <td>{{ membership.student.ethnicity|ethnicity_label }}</td>
-        <td>{{ membership.student.c_score|default_if_none:'-' }}</td>
-      </tr>{% endfor %}</tbody>
-    </table></div>
-  </section>{% empty %}<p>No teams were recorded for this run.</p>{% endfor %}
+    </div>
+  {% else %}
+    <p>No teams were recorded for this run.</p>
+  {% endif %}
+
   {% if team_page.has_other_pages %}
-    <nav aria-label="Team pages" class="mt-3">
-      <ul class="pagination">
+    <nav aria-label="Team pages" class="mt-4">
+      <ul class="pagination mb-0">
         {% if team_page.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ team_page.previous_page_number }}">Previous</a></li>{% endif %}
         <li class="page-item disabled"><span class="page-link">Page {{ team_page.number }} of {{ team_page.paginator.num_pages }}</span></li>
         {% if team_page.has_next %}<li class="page-item"><a class="page-link" href="?page={{ team_page.next_page_number }}">Next</a></li>{% endif %}
