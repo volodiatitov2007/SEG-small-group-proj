@@ -1,6 +1,7 @@
 import os
 from io import StringIO
 from tempfile import NamedTemporaryFile
+from unittest import mock
 
 from django.core.management import CommandError, call_command
 from django.test import TestCase
@@ -103,5 +104,17 @@ class SeedDemoCommandTestCase(TestCase):
         marks = self.write_csv(MARKS_HEADER)
         with self.assertRaises(CommandError):
             self.run_command('--registrations', registrations, '--marks', marks)
+        self.assertEqual(Project.objects.count(), 0)
+        self.assertEqual(Policy.objects.count(), 0)
         self.assertEqual(Cohort.objects.count(), 0)
+        self.assertEqual(Student.objects.count(), 0)
         self.assertEqual(AllocationRun.objects.count(), 0)
+
+    def test_a_failure_after_parsing_leaves_no_project_policy_or_cohort_behind(self):
+        with mock.patch('allocations.management.commands.seed_demo.services.run_allocation', side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                self.run_command()
+        self.assertEqual(Project.objects.count(), 0)
+        self.assertEqual(Policy.objects.count(), 0)
+        self.assertEqual(Cohort.objects.count(), 0)
+        self.assertEqual(Student.objects.count(), 0)

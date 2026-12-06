@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from allocations import services
 from allocations.cohort_import import save_cohort
@@ -27,23 +28,28 @@ class Command(BaseCommand):
         except User.DoesNotExist:
             raise CommandError(f'The user "{OWNER_USERNAME}" does not exist. Run "python manage.py seed" first.')
 
-        project, _ = Project.objects.get_or_create(name=PROJECT_NAME, owner=owner)
-        policy, _ = Policy.objects.get_or_create(
-            project=project, name=POLICY_NAME, defaults={'rules': [rule.to_dict() for rule in reference_rules()]},
-        )
-        if project.cohorts.exists():
+        existing = Project.objects.filter(name=PROJECT_NAME, owner=owner).first()
+        if existing and existing.cohorts.exists():
             self.stdout.write(f'"{PROJECT_NAME}" already has a cohort, so nothing was added.')
             return
 
+        # Read and check the files first, so a bad file fails before anything is saved.
         # The same parser as the upload page, so the demo data goes through the real checks.
         with open(options['registrations'], 'rb') as cohort_file, open(options['marks'], 'rb') as marks_file:
             result = parse_upload(cohort_file, marks_file)
         if result.file_errors:
             raise CommandError(' '.join(problem.message for problem in result.file_errors))
 
-        cohort = save_cohort(project, Path(options['registrations']).name, result)
-        # The same call as the Run allocation button, so the results page has a finished run to show.
-        run = services.run_allocation(cohort, policy)
+        # All or nothing: if anything below fails, no project, policy or cohort is left behind.
+        with transaction.atomic():
+            project, _ = Project.objects.get_or_create(name=PROJECT_NAME, owner=owner)
+            policy, _ = Policy.objects.get_or_create(
+                project=project, name=POLICY_NAME, defaults={'rules': [rule.to_dict() for rule in reference_rules()]},
+            )
+            cohort = save_cohort(project, Path(options['registrations']).name, result)
+            # The same call as the Run allocation button, so the results page has a finished run to show.
+            run = services.run_allocation(cohort, policy)
+
         skipped = len({problem.row_number for problem in result.bad_rows})
         self.stdout.write(
             f'Seeded "{PROJECT_NAME}" for {OWNER_USERNAME}: '
