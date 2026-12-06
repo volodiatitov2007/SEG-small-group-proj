@@ -40,15 +40,24 @@ class Command(BaseCommand):
         if result.file_errors:
             raise CommandError(' '.join(problem.message for problem in result.file_errors))
 
-        # All or nothing: if anything below fails, no project, policy or cohort is left behind.
+        # The records go in one transaction, so a failure leaves no half-made project behind.
         with transaction.atomic():
-            project, _ = Project.objects.get_or_create(name=PROJECT_NAME, owner=owner)
+            project, project_created = Project.objects.get_or_create(name=PROJECT_NAME, owner=owner)
             policy, _ = Policy.objects.get_or_create(
                 project=project, name=POLICY_NAME, defaults={'rules': [rule.to_dict() for rule in reference_rules()]},
             )
             cohort = save_cohort(project, Path(options['registrations']).name, result)
+
+        # The allocation search runs outside that transaction, as run_allocation is designed to:
+        # a transaction held open during the search could hold a database lock while it works.
+        try:
             # The same call as the Run allocation button, so the results page has a finished run to show.
             run = services.run_allocation(cohort, policy)
+        except Exception:
+            cohort.delete()
+            if project_created:
+                project.delete()
+            raise
 
         skipped = len({problem.row_number for problem in result.bad_rows})
         self.stdout.write(

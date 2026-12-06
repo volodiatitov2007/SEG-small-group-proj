@@ -4,8 +4,10 @@ from tempfile import NamedTemporaryFile
 from unittest import mock
 
 from django.core.management import CommandError, call_command
+from django.db import connection
 from django.test import TestCase
 
+from allocations import services
 from allocations.management.commands.time_reference import reference_rules
 from allocations.models import AllocationRun, Cohort, Policy, Project, Student, User
 
@@ -118,3 +120,17 @@ class SeedDemoCommandTestCase(TestCase):
         self.assertEqual(Policy.objects.count(), 0)
         self.assertEqual(Cohort.objects.count(), 0)
         self.assertEqual(Student.objects.count(), 0)
+
+    def test_the_allocation_search_runs_outside_the_database_transaction(self):
+        open_transactions = len(connection.savepoint_ids)
+        seen = []
+        real_run_allocation = services.run_allocation
+
+        def run_allocation_and_note_transactions(cohort, policy):
+            seen.append(len(connection.savepoint_ids))
+            return real_run_allocation(cohort, policy)
+
+        with mock.patch('allocations.management.commands.seed_demo.services.run_allocation',
+                        side_effect=run_allocation_and_note_transactions):
+            self.run_command()
+        self.assertEqual(seen, [open_transactions])
