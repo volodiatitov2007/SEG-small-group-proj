@@ -1,14 +1,15 @@
 """Allocation policies: rule types, violations and the evaluator."""
 from .adapters import student_view
 from .base import Rule, StudentView, Violation
-from .rules import AttainmentSpreadRule, EthnicityRule, GenderRule, TeamSizeRule
+from .rules import AttainmentSpreadRule, EthnicityRule, GenderRule, SameAttributeRule, TeamSizeRule
 
 __all__ = [
-    'RULES', 'AttainmentSpreadRule', 'EthnicityRule', 'GenderRule', 'Rule', 'StudentView', 'TeamSizeRule',
-    'Violation', 'describe_rules', 'rule_from_dict', 'student_view',
+    'RULES', 'AttainmentSpreadRule', 'EthnicityRule', 'GenderRule', 'Rule', 'SameAttributeRule',
+    'StudentView', 'TeamSizeRule', 'Violation', 'describe_rules',
+    'rule_from_dict', 'student_view',
 ]
 
-RULES = {rule.key: rule for rule in (TeamSizeRule, GenderRule, EthnicityRule, AttainmentSpreadRule)}
+RULES = {rule.key: rule for rule in (TeamSizeRule, GenderRule, EthnicityRule, AttainmentSpreadRule, SameAttributeRule)}
 
 
 def rule_from_dict(data: dict) -> Rule:

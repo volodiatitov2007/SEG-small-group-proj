@@ -1,12 +1,22 @@
 {% extends 'base.html' %}
+{% load student_labels %}
+
+{% block breadcrumbs %}
+  <nav aria-label="Breadcrumb">
+    <ol class="breadcrumb mb-2">
+      <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_detail' cohort.project.id %}">{{ cohort.project.name }}</a></li>
+      <li class="breadcrumb-item active text-break" aria-current="page">{{ cohort.original_filename }}</li>
+    </ol>
+  </nav>
+{% endblock %}
 
 {% block content %}
-  <p><a href="{% url 'project_detail' cohort.project.id %}">Back to {{ cohort.project.name }}</a></p>
-  <h1>{{ cohort.original_filename }}</h1>
-  <p>Uploaded {{ cohort.uploaded_at|date:"j M Y, H:i" }} · {{ page.paginator.count }} student{{ page.paginator.count|pluralize }}</p>
+  <h1 class="mb-1 text-break">{{ cohort.original_filename }}</h1>
+  <p class="text-secondary">Uploaded {{ cohort.uploaded_at|date:"j M Y, H:i" }} · {{ page.paginator.count }} student{{ page.paginator.count|pluralize }}</p>
   {% if upload.bad_rows %}
-    <div class="alert alert-warning">
-      <p>These rows were skipped. Fix them and upload the file again to add them:</p>
+    <div class="callout mb-3" role="note">
+      <p class="mb-2"><strong>These rows were skipped.</strong> Fix them and upload the file again to add them:</p>
       <ul class="mb-0">
         {% for problem in upload.bad_rows %}
           <li>{{ problem }}</li>
@@ -14,14 +24,17 @@
       </ul>
     </div>
   {% endif %}
-  {% if upload.missing_c_scores %}
-    <div class="alert alert-warning">
-      <p>{{ upload.missing_c_scores|length }} student{{ upload.missing_c_scores|length|pluralize }} {{ upload.missing_c_scores|length|pluralize:"has,have" }} no c-score. Add them to the marks file and upload both files again:</p>
-      <ul class="mb-0">
-        {% for student in upload.missing_c_scores %}
-          <li>{{ student }}</li>
-        {% endfor %}
-      </ul>
+  {% if missing_c_scores %}
+    <div class="callout mb-3" role="note">
+      <strong>{{ missing_c_scores|length }} student{{ missing_c_scores|length|pluralize }} {{ missing_c_scores|length|pluralize:"has,have" }} no c-score.</strong> Rules that use c-scores skip these students. To add their c-scores, put them in the marks file and upload both files again.
+      <details>
+        <summary>Show the {{ missing_c_scores|length }} student{{ missing_c_scores|length|pluralize }}</summary>
+        <ul>
+          {% for student in missing_c_scores %}
+            <li>{{ student.first_name }} {{ student.last_name }} ({{ student.email }})</li>
+          {% endfor %}
+        </ul>
+      </details>
     </div>
   {% endif %}
   {% if upload.marks_only %}
@@ -44,29 +57,32 @@
       </ul>
     </details>
   {% endif %}
-  <div class="table-responsive">
-    <table class="table table-sm table-striped">
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Email</th>
-          <th>Gender</th>
-          <th>Ethnicity</th>
-          <th>C-score</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for student in page %}
+  <div class="card mb-3">
+    <div class="table-responsive">
+      <table class="table table-stack mb-0">
+        <thead>
           <tr>
-            <td>{{ student.first_name }} {{ student.last_name }}</td>
-            <td>{{ student.email }}</td>
-            <td>{{ student.gender|default_if_none:"—" }}</td>
-            <td>{{ student.ethnicity|default_if_none:"—" }}</td>
-            <td>{{ student.c_score|default_if_none:"—" }}</td>
+            <th scope="col">Name</th>
+            <th scope="col">Email</th>
+            <th scope="col">Gender</th>
+            <th scope="col">Ethnicity</th>
+            <th scope="col" class="text-end">C-score</th>
           </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {% for student in page %}
+            <tr>
+              <td data-label="Name">{{ student.first_name }} {{ student.last_name }}</td>
+              <td data-label="Email">{{ student.email }}</td>
+              {# A blank code is shown like code 0, as "Not given". #}
+              <td data-label="Gender">{{ student.gender|default_if_none:0|gender_label }}</td>
+              <td data-label="Ethnicity">{{ student.ethnicity|default_if_none:0|ethnicity_label }}</td>
+              <td data-label="C-score" class="text-end">{% if student.c_score is None %}<span class="text-secondary">No c-score</span>{% else %}{{ student.c_score }}{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
   {% if page.has_other_pages %}
     <nav aria-label="Student pages">
@@ -81,4 +97,6 @@
       </ul>
     </nav>
   {% endif %}
+  <hr class="mt-4">
+  <p><a class="btn btn-outline-danger btn-sm" href="{% url 'cohort_delete' cohort.id %}">Delete cohort</a></p>
 {% endblock %}

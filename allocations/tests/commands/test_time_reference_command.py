@@ -28,7 +28,7 @@ class TimeReferenceCommandTestCase(TestCase):
 
     def test_csv_without_required_columns_fails_with_the_importer_message(self):
         path = self.write_csv('name,email\nA,a@example.org\n')
-        with self.assertRaisesMessage(CommandError, "Required column 'first_name' is missing"):
+        with self.assertRaisesMessage(CommandError, "Required columns 'first_name' and 'last_name' are missing"):
             self.run_command('--csv', path)
 
     def test_default_run_reads_the_two_addendum_files_and_matches_the_marks(self):

@@ -3,4 +3,6 @@
 {% block content %}
   <h1>Dashboard</h1>
   <p>Welcome, {{ user.first_name }}. You are logged in as {{ user.username }}.</p>
+  <p>To allocate students to teams, create a project, upload its cohort, choose a policy and run the allocation.</p>
+  <p><a class="btn btn-primary" href="{% url 'project_list' %}">Go to your projects</a></p>
 {% endblock %}

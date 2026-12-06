@@ -16,6 +16,7 @@ urlpatterns = [
     path('projects/<int:project_id>/delete/', views.project_delete, name='project_delete'),
     path('projects/<int:project_id>/upload/', views.cohort_upload, name='cohort_upload'),
     path('cohorts/<int:cohort_id>/', views.cohort_detail, name='cohort_detail'),
+    path('cohorts/<int:cohort_id>/delete/', views.cohort_delete, name='cohort_delete'),
     path('runs/<int:run_id>/', views.run_detail, name='run_detail'),
     path('runs/<int:run_id>/export.csv', views.export_run_csv, name='export_run_csv'),
     path('projects/<int:project_id>/run/', views.start_run, name='run_allocation'),
@@ -29,4 +30,5 @@ urlpatterns = [
     path('projects/<int:project_id>/policies/', views.policy_list, name='policy_list'),
     path('projects/<int:project_id>/policies/new/', views.policy_create, name='policy_create'),
     path('policies/<int:policy_id>/edit/', views.policy_update, name='policy_update'),
+    path('policies/<int:policy_id>/delete/', views.policy_delete, name='policy_delete'),
 ]

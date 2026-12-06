@@ -1,0 +1,165 @@
+/* Hallmark · theme: custom · posture: restrained · surface: work grey · job: operate · hero: none · nav: bar · footer: none */
+/* Studio layout, Control Room palette. Loaded after Bootstrap 5.3.3. System fonts, no JavaScript.
+   Theme swap rule: every colour, font, radius and space lives in :root. Component rules use var(--...) only.
+   Colour roles: signal = the one action or the current place. Warn (amber) = a problem only.
+   OK and complete states are neutral (head, ink, edge). Bar = chrome (nav, done steps).
+   Some blocks below are used by the page templates restyled in the follow-up pull requests (noted per block). */
+:root{
+  --bar:#11181f;
+  --bar-hi:#1c2631;
+  --bar-ink:#e6edf3;
+  --bar-mute:#a9b6c2;
+  --work:#e8ecf0;
+  --sheet:#fbfcfd;
+  --head:#f1f4f7;
+  --ink:#111a22;
+  --muted:#4a5864;
+  --line:#c3ccd5;
+  --rule:#dde3e9;
+  --edge:#6b7885;
+  --signal:#19d3c5;
+  --signal-hi:#3fe0d3;
+  --signal-lo:#12b3a7;
+  --signal-ink:#00595d;
+  --signal-tint:#d6f5f2;
+  --warn-bg:#ffe9b8;
+  --warn-ink:#5c3200;
+  --warn-line:#a96a00;
+  --danger:#a3141f;
+  --r-card:8px; --r-ctl:6px; --r-pill:999px;
+  --s1:.5rem; --s2:1rem; --s3:1.5rem; --s4:2.5rem;
+  --measure:46rem; --measure-text:62ch;
+  --font-ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-num:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --bs-body-font-family:var(--font-ui); --bs-body-font-size:1rem; --bs-body-line-height:1.5;
+  /* the --bs-*-rgb values below: keep in sync with --ink / --signal-ink */
+  --bs-body-bg:var(--work); --bs-body-color:var(--ink); --bs-body-color-rgb:17,26,34;
+  --bs-secondary-color:var(--muted); --bs-border-color:var(--line); --bs-heading-color:var(--ink);
+  --bs-link-color-rgb:0,89,93; --bs-link-hover-color-rgb:0,60,64;
+  --bs-border-radius:var(--r-ctl); --bs-border-radius-sm:var(--r-ctl); --bs-border-radius-lg:var(--r-card);
+}
+@media(min-width:1200px){.container{max-width:1080px}}
+html,body{overflow-x:clip}
+h1,h2,h3,.h5,.h6{text-wrap:balance;font-weight:700}
+h1{font-size:1.75rem;line-height:1.2;overflow-wrap:anywhere}
+h2{font-size:1.25rem} h3,.h5{font-size:1.125rem} .h6{font-size:1rem}
+a{text-underline-offset:.2em}
+.text-secondary{color:var(--muted)!important}
+.text-danger{color:var(--danger)!important}
+.measure{max-width:var(--measure)} .measure-text{max-width:var(--measure-text)}
+:focus-visible{outline:3px solid var(--signal-ink);outline-offset:3px;border-radius:var(--r-ctl)}
+.skip-link{position:absolute;inset-inline-start:var(--s1);inset-block-start:-4rem;background:var(--sheet);color:var(--ink);padding:var(--s1) var(--s2);z-index:10}
+.skip-link:focus{inset-block-start:var(--s1)}
+
+/* top bar: dark chrome, signal rule underneath, signal underline on the current section */
+.site-nav{background:var(--bar);border-block-end:3px solid var(--signal)}
+.site-nav .navbar-brand{font-weight:700;color:var(--bar-ink);display:inline-flex;align-items:center;gap:.6rem;min-height:44px}
+.site-nav .navbar-brand::before{content:"";width:1.25rem;height:1.25rem;border-radius:var(--r-pill);background:var(--signal)}
+.site-nav .nav-link{color:var(--bar-mute);min-height:44px;display:flex;align-items:center;padding-inline:var(--s2);border:0;border-radius:0;box-shadow:inset 0 -3px 0 transparent}
+.site-nav .nav-link:hover{color:var(--bar-ink);background:var(--bar-hi)}
+.site-nav .nav-link[aria-current=true]{color:var(--bar-ink);font-weight:700;box-shadow:inset 0 -3px 0 var(--signal)}
+.site-nav :focus-visible,.skip-link:focus-visible{outline-color:var(--signal)}
+/* phones: tighter links (5 superuser items fit one row at 390) and the menu gets its own row under the brand */
+@media(max-width:575px){.site-nav .nav-link{padding-inline:calc(var(--s1) * .75)}.site-nav .nav{flex-basis:100%}}
+.breadcrumb{--bs-breadcrumb-divider-color:var(--muted);--bs-breadcrumb-item-active-color:var(--muted);font-size:.9375rem}
+
+/* step strip (project, upload and results pages): done = dark dot with a tick, current = signal dot */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s1);list-style:none;padding:0;margin:0 0 var(--s2)}
+.steps a{display:flex;flex-direction:column;align-items:center;gap:.25rem;min-height:44px;padding:.4rem .25rem;border-radius:var(--r-card);color:var(--muted);text-decoration:none;font-size:.9375rem;font-weight:700;text-align:center}
+.steps a:hover{background:var(--head);color:var(--ink)}
+.steps .n{display:grid;place-items:center;width:1.75rem;height:1.75rem;border-radius:var(--r-pill);background:var(--sheet);border:2px solid var(--edge);color:var(--ink);font-size:.875rem;font-variant-numeric:tabular-nums}
+.steps .is-done .n{background:var(--bar);border-color:var(--bar);color:var(--bar-ink)}
+.steps [aria-current=step]{color:var(--signal-ink);background:var(--signal-tint)}
+.steps [aria-current=step] .n{background:var(--signal);border-color:var(--bar);color:var(--bar)}
+@media(min-width:576px){.steps a{flex-direction:row;justify-content:center;gap:.6rem}}
+
+/* surfaces: card = things you read, panel = the one thing to do (tint, no heavy border), callout = amber warning */
+.card{--bs-card-border-color:var(--line);--bs-card-bg:var(--sheet);--bs-card-cap-bg:var(--head);--bs-card-border-radius:var(--r-card);--bs-card-inner-border-radius:var(--r-card);box-shadow:none}
+.card-header{font-weight:700;min-height:3rem;border-block-end:1px solid var(--line);padding:.7rem 1.25rem}
+.panel{background:var(--signal-tint);border:1px solid var(--line);border-radius:var(--r-card);padding:var(--s3)}
+.panel h2{color:var(--signal-ink)}
+.callout{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line);border-radius:var(--r-card);padding:var(--s2)}
+.callout summary{color:inherit}
+.callout details{padding-block:var(--s2) var(--s1);margin-block-end:0}
+.callout details ul{margin-block-end:0}
+.alert{padding:var(--s2) var(--s3)}
+.alert-danger{--bs-alert-bg:var(--sheet);--bs-alert-color:var(--ink);--bs-alert-border-color:var(--danger);border:2px solid var(--danger)}
+.alert-danger .alert-heading{color:var(--danger)}
+.alert-success{--bs-alert-bg:var(--sheet);--bs-alert-color:var(--ink);--bs-alert-border-color:var(--edge)}
+
+/* buttons and forms */
+.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;border-radius:var(--r-ctl);padding-inline:var(--s3);white-space:nowrap}
+.btn-sm{padding-inline:var(--s2);font-size:.9375rem}
+.btn-primary{--bs-btn-bg:var(--signal);--bs-btn-border-color:var(--bar);--bs-btn-color:var(--bar);--bs-btn-hover-bg:var(--signal-hi);--bs-btn-hover-border-color:var(--bar);--bs-btn-hover-color:var(--bar);--bs-btn-active-bg:var(--signal-lo);--bs-btn-active-border-color:var(--bar);--bs-btn-active-color:var(--bar)}
+.btn-outline-secondary{--bs-btn-color:var(--ink);--bs-btn-bg:var(--sheet);--bs-btn-border-color:var(--edge);--bs-btn-hover-bg:var(--bar);--bs-btn-hover-color:var(--bar-ink);--bs-btn-hover-border-color:var(--bar);--bs-btn-active-bg:var(--bar);--bs-btn-active-color:var(--bar-ink);--bs-btn-active-border-color:var(--bar)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled,.form-control:disabled,.form-select:disabled,.page-item.disabled .page-link{opacity:.6;cursor:not-allowed}
+.form-control,.form-select{min-height:44px;border-color:var(--edge);background-color:var(--sheet);border-radius:var(--r-ctl)}
+.form-control:focus,.form-select:focus{background-color:var(--sheet);border-color:var(--signal-ink);box-shadow:0 0 0 3px var(--signal-tint)}
+.form-control.is-invalid,.form-select.is-invalid{--bs-form-invalid-border-color:var(--danger);--bs-form-invalid-color:var(--danger)}
+/* forms.py widgets get aria-invalid from Django, not the is-invalid class */
+.form-control[aria-invalid=true],.form-select[aria-invalid=true]{border-color:var(--danger);border-width:2px}
+.invalid-feedback{font-weight:700;color:var(--danger)}
+.form-label{font-weight:700}
+.form-text{color:var(--muted)}
+.form-check-input{width:1.25rem;height:1.25rem;border:2px solid var(--edge);background-color:var(--sheet)}
+.form-check-input:checked{background-color:var(--bar);border-color:var(--bar)}
+
+/* rule switches (policy form). Markup contract: one <label class="switch-row form-switch"> holding
+   the input, the rule name and both <span class="state-on">ON</span><span class="state-off">OFF</span>.
+   Bootstrap draws the knob; the words carry the state so it never depends on colour. */
+.switch-row{display:flex;align-items:center;gap:var(--s1);min-height:44px;padding-inline-start:0;margin:0;cursor:pointer}
+.switch-row .form-check-input{float:none;flex:none;width:2.5rem;height:1.25rem;margin:0}
+.state-on,.state-off{font-size:.875rem;font-weight:700;min-width:2.25rem;font-variant-numeric:tabular-nums}
+.state-on{color:var(--signal-ink)}
+.state-off{color:var(--ink)}
+.form-switch .form-check-input:checked ~ .state-off,.form-switch .form-check-input:not(:checked) ~ .state-on{display:none}
+.rule-row{display:grid;grid-template-columns:1fr 12rem;gap:var(--s2);align-items:start}
+@media(max-width:575px){.rule-row{grid-template-columns:1fr}}
+
+/* data tables: hairline rows, tabular figures */
+.table{--bs-table-bg:transparent;font-variant-numeric:tabular-nums}
+.table thead th{background:var(--head);color:var(--muted);font-weight:700;font-size:.875rem;border-block-end:2px solid var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.table td,.table th{padding:.55rem .85rem;vertical-align:top;border-color:var(--rule)}
+/* Bootstrap's .text-break sets word-break:break-word !important, which splits file names mid-word */
+.table td.text-break{overflow-wrap:break-word;word-break:normal!important;min-width:12rem}
+/* wide tables (project runs, results) become stacked cards under 576px. Every <td> needs data-label. */
+@media(max-width:575px){
+  .table-stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .table-stack,.table-stack tbody,.table-stack tr,.table-stack td{display:block;width:100%}
+  .table-stack tr{border-block-end:1px solid var(--line);padding-block:var(--s1)}
+  .table-stack td{display:flex;gap:.5rem;border:0;padding-block:.25rem;text-align:start!important;overflow-wrap:anywhere;min-width:0} /* beats .text-end on number cells; long emails wrap inside the card */
+  .table-stack td::before{content:attr(data-label);font-weight:700;min-width:5.5rem;flex:none;color:var(--muted)}
+  .table-stack td.text-break{min-width:0;overflow-wrap:break-word}
+}
+
+/* results page: summary tiles and team cards */
+.stat{background:var(--head);border:1px solid var(--line);border-radius:var(--r-card);padding:var(--s2) var(--s3);height:100%}
+.stat-num{font-size:2rem;font-weight:700;line-height:1.1;font-family:var(--font-num);font-variant-numeric:tabular-nums}
+@media(max-width:575px){.stat{padding:var(--s1) var(--s2)}.stat-num{font-size:1.5rem}.stat-num span{display:block}}
+.stat.is-warn{background:var(--warn-bg);color:var(--warn-ink);border-color:var(--warn-line)}
+.stat.is-warn .stat-num{color:var(--warn-ink)}
+.member{display:flex;align-items:center;gap:.7rem;padding:.3rem 0;font-variant-numeric:tabular-nums}
+.member .who{flex:1;min-width:0;overflow-wrap:anywhere}
+.member .score{color:var(--muted);font-family:var(--font-num)}
+.avatar{flex:none;display:grid;place-items:center;width:2rem;height:2rem;border-radius:var(--r-pill);font-size:.8125rem;font-weight:700;background:var(--head);color:var(--ink);border:1px solid var(--line)}
+.team-card .card-body{padding-block:var(--s1)}
+
+/* collapsing without JavaScript */
+details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:var(--s1);font-weight:700;color:var(--signal-ink);list-style:none;border-radius:var(--r-ctl)}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"+";flex:none;display:inline-grid;place-items:center;width:1.25rem;height:1.25rem;border:1px solid currentColor;border-radius:var(--r-ctl);font:700 .875rem/1 var(--font-num)}
+details[open]>summary::before{content:"-"}
+details[open]>summary{margin-block-end:var(--s1)}
+
+/* status badges: glyph plus word, never colour alone. OK is neutral, warn is amber. */
+.badge{display:inline-flex;align-items:center;gap:.4rem;font-weight:700;font-size:.8125rem;line-height:1.2;border-radius:var(--r-pill);padding:.35rem .7rem}
+.badge::before{content:"";width:.5rem;height:.5rem;flex:none}
+.badge-ok{background:var(--head);color:var(--ink);border:1px solid var(--edge)}
+.badge-ok::before{background:var(--ink)}
+.badge-warn{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line)}
+.badge-warn::before{border:2px solid var(--warn-ink);transform:rotate(45deg)}
+
+.pagination{--bs-pagination-color:var(--signal-ink);--bs-pagination-bg:var(--sheet);--bs-pagination-border-color:var(--line);--bs-pagination-hover-color:var(--bar);--bs-pagination-hover-bg:var(--head);--bs-pagination-disabled-color:var(--muted);--bs-pagination-disabled-bg:var(--sheet);--bs-pagination-border-radius:var(--r-ctl)}
+.page-link{min-height:44px;display:inline-flex;align-items:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

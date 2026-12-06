@@ -28,7 +28,6 @@ def cohort_upload(request, project_id):
                 request.session[f'cohort_upload_{cohort.id}'] = {
                     'bad_rows': [problem.message for problem in result.bad_rows],
                     'warnings': [problem.message for problem in result.warnings],
-                    'missing_c_scores': result.missing_c_scores,
                     'marks_only': result.marks_only,
                 }
                 skipped = len({problem.row_number for problem in result.bad_rows})
@@ -45,4 +44,26 @@ def cohort_detail(request, cohort_id):
     cohort = get_object_or_404(Cohort, pk=cohort_id, project__owner=request.user)
     upload = request.session.pop(f'cohort_upload_{cohort.id}', None)
     page = Paginator(cohort.students.all(), STUDENTS_PER_PAGE).get_page(request.GET.get('page'))
-    return render(request, 'cohort_detail.html', {'cohort': cohort, 'page': page, 'upload': upload})
+    missing_c_scores = cohort.students.filter(c_score__isnull=True)
+    return render(request, 'cohort_detail.html', {
+        'cohort': cohort,
+        'page': page,
+        'upload': upload,
+        'missing_c_scores': missing_c_scores,
+    })
+
+
+@login_required
+def cohort_delete(request, cohort_id):
+    """Ask the owner for confirmation, then delete a cohort that no allocation run uses."""
+    cohort = get_object_or_404(Cohort, pk=cohort_id, project__owner=request.user)
+    run_count = cohort.runs.count()
+    if request.method == 'POST' and run_count == 0:
+        cohort.delete()
+        messages.success(request, f'Cohort {cohort.original_filename} has been deleted.')
+        return redirect('project_detail', project_id=cohort.project_id)
+    return render(request, 'cohort_confirm_delete.html', {
+        'cohort': cohort,
+        'run_count': run_count,
+        'student_count': cohort.students.count(),
+    })

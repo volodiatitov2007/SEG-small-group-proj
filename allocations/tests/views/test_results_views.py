@@ -6,6 +6,7 @@ from io import StringIO
 from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import dateformat, timezone
 
 from allocations.allocator import allocate
 from allocations.csv_import import parse_code
@@ -96,6 +97,15 @@ class ResultsViewsTestCase(TestCase):
         response = self.client.get(reverse('run_detail', args=[self.run.pk]))
         self.assertContains(response, 'Team size: Min size 4, Max size 5 (hard, high priority)')
         self.assertNotContains(response, "{'key': 'team_size'")
+
+    def test_run_detail_describes_the_selected_same_attribute(self):
+        self.run.policy_snapshot = {'rules': [{
+            'key': 'same_attribute', 'attribute': 'schedule', 'hard': False, 'priority': 2,
+        }]}
+        self.run.save(update_fields=['policy_snapshot'])
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse('run_detail', args=[self.run.pk]))
+        self.assertContains(response, 'Same attribute: Schedule (soft, medium priority)')
 
     def test_run_detail_shows_teams_counts_and_rule_violations(self):
         self.client.force_login(self.owner)
@@ -275,7 +285,7 @@ class ResultsViewsTestCase(TestCase):
         self.assertEqual([team.name for team in team_page.context['teams']], expected_page_names)
         self.assertContains(team_page, f'Page {page_number} of {page_count}')
         self.assertContains(team_page, f'{len(students)} of {len(students)} students allocated')
-        self.assertContains(team_page, '<td>-</td>', html=True)
+        self.assertContains(team_page, '<span class="score">No c-score</span>', html=True)
 
         export = self.client.get(reverse('export_run_csv', args=[run.pk]))
         rows = list(csv.reader(StringIO(export.content.decode('utf-8'))))
@@ -330,3 +340,74 @@ class ResultsViewsTestCase(TestCase):
         self.assertEqual(len(rows) - 1, 10)
         self.assertEqual({row[2] for row in rows[1:]}, {student.email for student in students})
         self.assertEqual({row[3] for row in rows[1:]}, {'Team 1', 'Team 2', 'Team 3', 'Team 4'})
+
+    def test_run_detail_links_csv_export_and_hides_details_in_details_element(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse('run_detail', args=[self.run.pk]))
+        self.assertContains(response, f'href="{reverse("export_run_csv", args=[self.run.pk])}"')
+        self.assertContains(response, f'href="{reverse("project_detail", args=[self.project.pk])}"')
+        self.assertContains(response, '<details')
+        self.assertContains(response, 'data-label="Email"')
+
+    def test_run_pages_show_the_run_date_as_day_month_year_and_time(self):
+        expected = dateformat.format(timezone.localtime(self.run.created_at), 'j M Y, H:i')
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(reverse('run_detail', args=[self.run.pk])), expected)
+        self.run.status = AllocationRun.Status.TIMEOUT
+        self.run.save(update_fields=['status'])
+        self.assertContains(self.client.get(reverse('run_detail', args=[self.run.pk])), expected)
+
+    def test_run_pages_mark_the_last_breadcrumb_as_the_current_page(self):
+        self.client.force_login(self.owner)
+        url = reverse('run_detail', args=[self.run.pk])
+        self.assertContains(self.client.get(url), 'class="breadcrumb-item active" aria-current="page">Results, ', count=1)
+        self.run.status = AllocationRun.Status.TIMEOUT
+        self.run.save(update_fields=['status'])
+        self.assertContains(self.client.get(url), 'class="breadcrumb-item active" aria-current="page">Run, ', count=1)
+
+    def test_each_unmet_rule_links_to_its_team_card_on_the_right_page(self):
+        run = AllocationRun.objects.create(
+            project=self.project, cohort=self.cohort, status=AllocationRun.Status.OK,
+            policy_snapshot={}, violations=[
+                {'rule': 'gender', 'hard': False, 'priority': 1, 'team': f'Team {number}',
+                 'message': f'Problem in team {number}.'}
+                for number in (2, 50, 51, 100, 101)
+            ] + [{'rule': 'gender', 'hard': False, 'priority': 1, 'message': 'Problem in no team.'}],
+        )
+        Team.objects.bulk_create([Team(run=run, name=f'Team {number}') for number in range(1, 102)])
+        team_pks = dict(run.teams.values_list('name', 'pk'))
+        self.client.force_login(self.owner)
+        url = reverse('run_detail', args=[run.pk])
+        first_page = self.client.get(url)
+        # 50 teams per page in natural order: Team 50 is the last on page 1, Team 101 the first on page 3.
+        for number, page in ((2, 1), (50, 1), (51, 2), (100, 2), (101, 3)):
+            self.assertContains(
+                first_page,
+                f'<a href="?page={page}#team-{team_pks[f"Team {number}"]}">Problem in team {number}.</a>',
+                html=True,
+            )
+            self.assertContains(self.client.get(url, {'page': page}), f'id="team-{team_pks[f"Team {number}"]}"')
+        self.assertContains(first_page, '<li>Problem in no team.</li>', html=True)
+        self.assertNotContains(first_page, f'id="team-{team_pks["Team 51"]}"')
+
+    def test_unmet_rule_links_to_only_the_first_team_when_two_teams_share_a_name(self):
+        duplicate = Team.objects.create(run=self.run, name='Team 2')
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse('run_detail', args=[self.run.pk]))
+        first = next(pk for pk, name in response.context['team_page'].paginator.object_list if name == 'Team 2')
+        self.assertIn(duplicate.pk, [pk for pk, name in response.context['team_page'].paginator.object_list])
+        self.assertContains(response, f'<a href="?page=1#team-{first}">{self.violation_message}</a>', html=True)
+        self.assertEqual(response.content.decode().count('?page=1#team-'), 1)
+
+    def test_failed_run_pages_say_what_to_do_next_in_an_alert(self):
+        project_url = reverse('project_detail', args=[self.project.pk])
+        self.client.force_login(self.owner)
+        for status, next_step in (
+            (AllocationRun.Status.INFEASIBLE, 'the policy</a>, then run the allocation again.'),
+            (AllocationRun.Status.TIMEOUT, 'Run again</a>, or loosen the policy.'),
+        ):
+            self.run.status = status
+            self.run.save(update_fields=['status'])
+            response = self.client.get(reverse('run_detail', args=[self.run.pk]))
+            self.assertContains(response, 'role="alert"')
+            self.assertContains(response, f'<a href="{project_url}">{next_step}')

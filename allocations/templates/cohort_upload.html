@@ -1,14 +1,39 @@
 {% extends 'base.html' %}
-
+{% block breadcrumbs %}
+  <nav aria-label="Breadcrumb">
+    <ol class="breadcrumb mb-2">
+      <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_detail' project.id %}">{{ project.name }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Upload cohort</li>
+    </ol>
+  </nav>
+{% endblock %}
 {% block content %}
-  <p><a href="{% url 'project_detail' project.id %}">Back to {{ project.name }}</a></p>
-  <h1>Upload a cohort</h1>
-  <p>Upload the registrations file. If the c-scores come in a separate marks file, upload that too and the c-scores are matched to students by email.</p>
+  <nav aria-label="Allocation steps">
+    <ol class="steps">
+      <li><a href="{% url 'cohort_upload' project.id %}" aria-current="step"><span class="n" aria-hidden="true">1</span>Upload<span class="visually-hidden">, current step</span></a></li>
+      <li><a href="{% url 'policy_list' project.id %}"><span class="n" aria-hidden="true">2</span>Policy</a></li>
+      <li><a href="{% url 'project_detail' project.id %}#run-h"><span class="n" aria-hidden="true">3</span>Run</a></li>
+      <li><a href="{% url 'project_detail' project.id %}#runs-h"><span class="n" aria-hidden="true">4</span>Results</a></li>
+    </ol>
+  </nav>
 
-  {% if result.file_errors %}
-    <div class="alert alert-danger">
-      <p>Nothing was imported:</p>
+  <h1 class="mb-1">Upload a cohort</h1>
+  <p class="text-secondary mb-4 measure-text">Upload the registrations file. If the c-scores come in a separate marks file, upload that too and the c-scores are matched to students by email.</p>
+
+  {% if form.errors or result.file_errors %}
+    <div class="alert alert-danger measure" role="alert">
+      <h2 class="h6 alert-heading">Nothing was imported</h2>
+      <p class="mb-1">Fix these problems and upload the files again.</p>
       <ul class="mb-0">
+        {% for field in form %}
+          {% for error in field.errors %}
+            <li><a href="#{{ field.auto_id }}">{{ field.label }}: {{ error }}</a></li>
+          {% endfor %}
+        {% endfor %}
+        {% for error in form.non_field_errors %}
+          <li>{{ error }}</li>
+        {% endfor %}
         {% for problem in result.file_errors %}
           <li>{{ problem.message }}</li>
         {% endfor %}
@@ -19,10 +44,36 @@
     </div>
   {% endif %}
 
-  <form method="post" enctype="multipart/form-data">
+  <form method="post" enctype="multipart/form-data" class="measure">
     {% csrf_token %}
-    {% include 'partials/form.html' %}
-    <button type="submit" class="btn btn-primary">Upload</button>
-    <a class="btn btn-secondary" href="{% url 'project_detail' project.id %}">Cancel</a>
+    {# Django points each input's aria-describedby at <id>_helptext and <id>_error, so those ids are used below. #}
+    {% with field=form.file %}
+      <div class="card mb-3">
+        <div class="card-body">
+          <label for="{{ field.auto_id }}" class="form-label">Registrations file <span class="fw-normal text-secondary">(required)</span></label>
+          {{ field }}
+          {% if field.errors %}
+            <div id="{{ field.auto_id }}_error" class="invalid-feedback d-block">{{ field.errors|join:" " }}</div>
+          {% endif %}
+          <div id="{{ field.auto_id }}_helptext" class="form-text">{{ field.help_text }}</div>
+        </div>
+      </div>
+    {% endwith %}
+    {% with field=form.marks_file %}
+      <div class="card mb-4">
+        <div class="card-body">
+          <label for="{{ field.auto_id }}" class="form-label">Marks file <span class="fw-normal text-secondary">(optional, addendum format)</span></label>
+          {{ field }}
+          {% if field.errors %}
+            <div id="{{ field.auto_id }}_error" class="invalid-feedback d-block">{{ field.errors|join:" " }}</div>
+          {% endif %}
+          <div id="{{ field.auto_id }}_helptext" class="form-text">{{ field.help_text }} Example row, with a name column first: <samp>"Khan, Rahul",rahul.khan@students.example,57</samp></div>
+        </div>
+      </div>
+    {% endwith %}
+    <div class="d-flex flex-wrap gap-2">
+      <button type="submit" class="btn btn-primary">Upload</button>
+      <a class="btn btn-outline-secondary" href="{% url 'project_detail' project.id %}">Cancel</a>
+    </div>
   </form>
 {% endblock %}

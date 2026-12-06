@@ -56,7 +56,17 @@ class ParseMarksCsvTestCase(SimpleTestCase):
         self.assertEqual(result.c_scores, {})
         self.assertEqual(result.bad_rows[0].column, 'email')
 
-    def test_duplicate_email_keeps_the_first_mark(self):
-        result = parse_marks_csv(csv_file(self.HEADER + 'Ada,ada@example.org,57\nAda,Ada@example.org,90\n'))
+    def test_same_email_with_the_same_mark_twice_keeps_the_mark(self):
+        result = parse_marks_csv(csv_file(self.HEADER + 'Ada,ada@example.org,57\nAda,ada@example.org,57\n'))
         self.assertEqual(result.c_scores, {'ada@example.org': 57})
-        self.assertIn('already used on row 2', result.bad_rows[0].message)
+
+    def test_same_email_with_different_marks_uses_neither(self):
+        result = parse_marks_csv(csv_file(self.HEADER + 'Ada,ada@example.org,57\nAda,ADA@example.org,90\n'))
+        self.assertEqual(result.c_scores, {})
+        self.assertIn('has a different c-score on row 2, so neither mark is used.', result.bad_rows[-1].message)
+
+    def test_different_marks_for_one_student_do_not_affect_others(self):
+        result = parse_marks_csv(csv_file(
+            self.HEADER + 'Ada,ada@example.org,57\nAlan,alan@example.org,70\nAda,ada@example.org,90\n'
+        ))
+        self.assertEqual(result.c_scores, {'alan@example.org': 70})

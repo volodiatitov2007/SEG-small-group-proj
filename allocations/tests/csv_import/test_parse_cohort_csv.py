@@ -28,9 +28,25 @@ class RequiredColumnsTestCase(SimpleTestCase):
         self.assertEqual(len(result.file_errors), 1)
         self.assertEqual(result.file_errors[0].column, 'email')
 
-    def test_missing_all_required_columns_gives_three_errors(self):
+    def test_missing_all_required_columns_gives_one_error_naming_them_all(self):
         result = parse_cohort_csv(csv_file('gender,c-score\n1: Woman,60\n'))
-        self.assertEqual(len(result.file_errors), 3)
+        self.assertEqual(len(result.file_errors), 1)
+        self.assertEqual(
+            result.file_errors[0].message,
+            "Required columns 'first_name', 'last_name' and 'email' are missing. Columns found: gender, c-score.",
+        )
+
+    def test_one_missing_column_is_named_on_its_own(self):
+        result = parse_cohort_csv(csv_file('first_name,last_name\nAda,Lovelace\n'))
+        self.assertEqual(
+            result.file_errors[0].message,
+            "Required column 'email' is missing. Columns found: first_name, last_name.",
+        )
+
+    def test_semicolon_separated_file_is_explained(self):
+        result = parse_cohort_csv(csv_file('first_name;last_name;email\nAda;Lovelace;ada@example.org\n'))
+        self.assertEqual(len(result.file_errors), 1)
+        self.assertIn('This file uses semicolons between values', result.file_errors[0].message)
 
     def test_file_with_only_required_columns_has_no_errors(self):
         result = parse_cohort_csv(csv_file('first_name,last_name,email\nAda,Lovelace,ada@example.org\n'))

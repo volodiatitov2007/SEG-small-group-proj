@@ -164,15 +164,30 @@ class AttainmentSpreadRule(Rule):
     fewer than two scored students is never flagged. The amount is the gap divided by 10, so a
     usual gap of 20-40 marks costs 2-4: at a lower priority it costs less than one lone student
     under a higher-priority gender or ethnicity rule.
+
+    Only a team whose gap is over max_range is flagged, and the amount is the part over it. The
+    default of 30 marks keeps the results page to the teams that matter; 0 flags every team with
+    any gap.
     """
 
     key = 'attainment'
-    label = 'Attainment spread'
 
-    def __init__(self, hard: bool = False, priority: int = 2):
+    def __init__(self, hard: bool = False, priority: int = 2, max_range: int = 30):
         if hard:
             raise ValueError('The attainment spread rule can only be soft.')
+        if not 0 <= max_range <= 100:
+            raise ValueError('The largest mark range must be from 0 to 100.')
         super().__init__(hard, priority)
+        self.max_range = max_range
+
+    @property
+    def label(self) -> str:
+        if self.max_range:
+            return f'Attainment spread, mark range up to {self.max_range}'
+        return 'Attainment spread'
+
+    def params(self) -> dict:
+        return {'max_range': self.max_range}
 
     def check_team(self, name: str, members: list[StudentView]) -> list[Violation]:
         scores = sorted(member.c_score for member in members if member.c_score is not None)
@@ -180,10 +195,50 @@ class AttainmentSpreadRule(Rule):
             return []
         lowest, highest = scores[0], scores[-1]
         width = highest - lowest
-        if width == 0:
+        if width <= self.max_range:
             return []
-        return [self.violation(
-            name,
-            f'{name} has a mark range of {width} ({lowest} to {highest}).',
-            width / 10,
-        )]
+        message = f'{name} has a mark range of {width} ({lowest} to {highest})'
+        if self.max_range:
+            message += f', over the limit of {self.max_range}'
+        return [self.violation(name, f'{message}.', (width - self.max_range) / 10)]
+
+
+class SameAttributeRule(Rule):
+    """Prefer teams where every nonblank value for an extra field is the same."""
+
+    key = 'same_attribute'
+
+    def __init__(self, attribute: str, hard: bool = False, priority: int = 1):
+        super().__init__(hard, priority)
+        if not isinstance(attribute, str) or not attribute.strip():
+            raise ValueError('Choose an attribute for the same-attribute rule.')
+        self.attribute = attribute.strip()
+
+    @property
+    def label(self) -> str:
+        return f'Same attribute: {self.attribute.replace("_", " ").capitalize()}'
+
+    def params(self) -> dict:
+        return {'attribute': self.attribute}
+
+    def check_team(self, name: str, members: list[StudentView]) -> list[Violation]:
+        values = set()
+        for member in members:
+            value = self._value(member)
+            if value is not None:
+                values.add(value)
+        penalty = len(values) - 1
+        if penalty <= 0:
+            return []
+        message = (
+            f'{name} has {len(values)} different {self.attribute} values; '
+            'all students in the team should have the same value.'
+        )
+        return [self.violation(name, message, penalty)]
+
+    def _value(self, student: StudentView) -> str | None:
+        value = student.extra.get(self.attribute)
+        if value is None:
+            return None
+        value = str(value).strip()
+        return value or None

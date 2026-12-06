@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <h1>Page not found</h1>
+  <p>This page does not exist, or it belongs to another user.</p>
+  <p><a class="btn btn-primary" href="{% url 'home' %}">Go to the home page</a></p>
+{% endblock %}
