@@ -3,6 +3,7 @@ from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
 
+from allocations import services
 from allocations.cohort_import import save_cohort
 from allocations.csv_import import parse_upload
 from allocations.management.commands.time_reference import SAMPLE_MARKS, SAMPLE_REGISTRATIONS, reference_rules
@@ -14,7 +15,7 @@ POLICY_NAME = 'Reference policy'
 
 
 class Command(BaseCommand):
-    help = 'Create the demo project "Demo 2026" for johndoe, with the 300 sample students and the reference policy.'
+    help = 'Create the demo project "Demo 2026" for johndoe: 300 sample students, the reference policy and one run.'
 
     def add_arguments(self, parser):
         parser.add_argument('--registrations', default=str(SAMPLE_REGISTRATIONS), help='KEATS registrations file.')
@@ -27,7 +28,7 @@ class Command(BaseCommand):
             raise CommandError(f'The user "{OWNER_USERNAME}" does not exist. Run "python manage.py seed" first.')
 
         project, _ = Project.objects.get_or_create(name=PROJECT_NAME, owner=owner)
-        Policy.objects.get_or_create(
+        policy, _ = Policy.objects.get_or_create(
             project=project, name=POLICY_NAME, defaults={'rules': [rule.to_dict() for rule in reference_rules()]},
         )
         if project.cohorts.exists():
@@ -40,9 +41,12 @@ class Command(BaseCommand):
         if result.file_errors:
             raise CommandError(' '.join(problem.message for problem in result.file_errors))
 
-        save_cohort(project, Path(options['registrations']).name, result)
+        cohort = save_cohort(project, Path(options['registrations']).name, result)
+        # The same call as the Run allocation button, so the results page has a finished run to show.
+        run = services.run_allocation(cohort, policy)
         skipped = len({problem.row_number for problem in result.bad_rows})
         self.stdout.write(
             f'Seeded "{PROJECT_NAME}" for {OWNER_USERNAME}: '
             f'imported {len(result.rows)}, warnings {len(result.warnings)}, skipped {skipped}.'
         )
+        self.stdout.write(f'Saved one allocation run: {run.status}, {run.teams.count()} teams.')

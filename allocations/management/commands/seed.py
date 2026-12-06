@@ -1,3 +1,4 @@
+from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
 from allocations.models import User
@@ -8,7 +9,7 @@ PASSWORD = 'Allocation123'
 
 
 class Command(BaseCommand):
-    help = 'Fill the database with sample users. Run "python manage.py unseed" to remove them.'
+    help = 'Fill the database with sample users and the demo project. Run "python manage.py unseed" to remove them.'
 
     def handle(self, *args, **options):
         self.create_user('janedoe', 'Jane', 'Doe', is_superuser=True)
@@ -18,6 +19,7 @@ class Command(BaseCommand):
                 username = f'{first_name}.{last_name}'.lower()
                 self.create_user(username, first_name, last_name)
         self.stdout.write(f'The database now contains {User.objects.count()} users.')
+        call_command('seed_demo', stdout=self.stdout)
         self.stdout.write(f'Log in as "janedoe" (superuser) or "johndoe", with password "{PASSWORD}".')
 
     def create_user(self, username, first_name, last_name, is_superuser=False):

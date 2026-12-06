@@ -6,7 +6,7 @@ from django.core.management import CommandError, call_command
 from django.test import TestCase
 
 from allocations.management.commands.time_reference import reference_rules
-from allocations.models import Cohort, Policy, Project, Student, User
+from allocations.models import AllocationRun, Cohort, Policy, Project, Student, User
 
 REGISTRATIONS_HEADER = 'first_name,last_name,email,gender,ethnicity\n'
 MARKS_HEADER = 'name,email,c-score\n'
@@ -58,6 +58,15 @@ class SeedDemoCommandTestCase(TestCase):
         self.run_command()
         self.assertFalse(Student.objects.filter(c_score__isnull=True).exists())
 
+    def test_saves_one_finished_run_of_the_300_students_in_60_teams(self):
+        output = self.run_command()
+        run = AllocationRun.objects.get()
+        self.assertEqual(run.status, 'ok')
+        self.assertEqual(run.project.name, 'Demo 2026')
+        self.assertEqual(run.policy_snapshot['rules'], Policy.objects.get().rules)
+        self.assertEqual(run.teams.count(), 60)
+        self.assertIn('Saved one allocation run: ok, 60 teams.', output)
+
     def test_running_it_twice_does_not_duplicate_anything(self):
         self.run_command()
         output = self.run_command()
@@ -65,6 +74,7 @@ class SeedDemoCommandTestCase(TestCase):
         self.assertEqual(Cohort.objects.count(), 1)
         self.assertEqual(Student.objects.count(), 300)
         self.assertEqual(Policy.objects.count(), 1)
+        self.assertEqual(AllocationRun.objects.count(), 1)
         self.assertIn('already has a cohort', output)
 
     def test_fails_with_a_message_when_johndoe_does_not_exist(self):
@@ -94,3 +104,4 @@ class SeedDemoCommandTestCase(TestCase):
         with self.assertRaises(CommandError):
             self.run_command('--registrations', registrations, '--marks', marks)
         self.assertEqual(Cohort.objects.count(), 0)
+        self.assertEqual(AllocationRun.objects.count(), 0)
