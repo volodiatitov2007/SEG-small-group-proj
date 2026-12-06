@@ -9,6 +9,11 @@ from django.test import TestCase
 class TimeReferenceCommandTestCase(TestCase):
     """Tests of the "python manage.py time_reference" command."""
 
+    small_cohort = (
+        'first_name,last_name,email,gender\n'
+        'A,One,a@example.org,1\nB,Two,b@example.org,2\nC,Three,c@example.org,1\nD,Four,d@example.org,2\n'
+    )
+
     def run_command(self, *args):
         output = StringIO()
         call_command('time_reference', *args, stdout=output)
@@ -18,6 +23,7 @@ class TimeReferenceCommandTestCase(TestCase):
         output = self.run_command()
         self.assertIn('Rules: team_size, gender, ethnicity, attainment', output)
         self.assertIn('Students: 300 imported, 0 rows skipped', output)
+        self.assertIn('Marks: 300 students got a mark matched', output)
         self.assertIn('Status: ok.', output)
         self.assertRegex(output, r'Time: \d+\.\d\d s for allocate\(\) only \(limit 30 s\)')
 
@@ -31,11 +37,6 @@ class TimeReferenceCommandTestCase(TestCase):
         with self.assertRaisesMessage(CommandError, "Required columns 'first_name' and 'last_name' are missing"):
             self.run_command('--csv', path)
 
-    def test_default_run_reads_the_two_addendum_files_and_matches_the_marks(self):
-        output = self.run_command()
-        self.assertIn('Students: 300 imported, 0 rows skipped', output)
-        self.assertIn('Marks: 300 students got a mark matched', output)
-
     def test_explicit_registrations_and_marks_files_are_used(self):
         registrations = self.write_csv(self.small_cohort)
         marks = self.write_csv('email,c-score\na@example.org,50\nb@example.org,60\nz@example.org,70\n')
@@ -47,7 +48,8 @@ class TimeReferenceCommandTestCase(TestCase):
         path = self.write_csv(self.small_cohort)
         output = self.run_command('--csv', path)
         self.assertIn('Students: 4 imported, 0 rows skipped', output)
-        self.assertIn('Marks: 0 students got a mark matched', output)
+        self.assertIn('Students with a c-score: 0', output)
+        self.assertNotIn('got a mark matched', output)
 
     def test_csv_together_with_registrations_or_marks_is_an_error(self):
         path = self.write_csv(self.small_cohort)
@@ -58,14 +60,9 @@ class TimeReferenceCommandTestCase(TestCase):
 
     def test_marks_file_without_required_columns_fails_with_the_importer_message(self):
         registrations = self.write_csv(self.small_cohort)
-        marks = self.write_csv('name,score\nA,50\n')
+        marks = self.write_csv('name,c-score\nA,50\n')
         with self.assertRaisesMessage(CommandError, "Marks file: Required column 'email' is missing"):
             self.run_command('--registrations', registrations, '--marks', marks)
-
-    small_cohort = (
-        'first_name,last_name,email,gender\n'
-        'A,One,a@example.org,1\nB,Two,b@example.org,2\nC,Three,c@example.org,1\nD,Four,d@example.org,2\n'
-    )
 
     def write_csv(self, text):
         """Write a CSV to a temporary file and return its path."""

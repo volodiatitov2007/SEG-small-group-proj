@@ -51,8 +51,11 @@ class Command(BaseCommand):
 
         self.stdout.write(f'Rules: {", ".join(rule.key for rule in rules)}')
         self.stdout.write(f'Students: {len(students)} imported, {len(imported.bad_rows)} rows skipped')
-        marked = sum(row['c_score'] is not None for row in imported.rows)
-        self.stdout.write(f'Marks: {marked} students got a mark matched')
+        scored = sum(row['c_score'] is not None for row in imported.rows)
+        if options['csv']:
+            self.stdout.write(f'Students with a c-score: {scored}')
+        else:
+            self.stdout.write(f'Marks: {scored} students got a mark matched')
         self.stdout.write(f'Status: {result.status}. {result.message}')
         self.stdout.write(f'Time: {result.duration_seconds:.2f} s for allocate() only (limit {TIME_LIMIT_SECONDS} s)')
         if result.status != OK:
