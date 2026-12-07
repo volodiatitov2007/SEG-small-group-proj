@@ -91,6 +91,17 @@ class PolicyFormTestCase(TestCase):
         self.assertEqual(form.initial['same_attribute'], 'schedule')
         self.assertEqual(form.initial['same_attribute_priority'], 3)
 
+    def test_saved_attribute_stays_a_choice_when_the_latest_cohort_does_not_have_it(self):
+        Cohort.objects.create(project=self.project, original_filename='students.csv', columns=['team_role'])
+        policy = Policy.objects.create(
+            project=self.project, name='Existing',
+            rules=[TeamSizeRule(4, 5).to_dict(), SameAttributeRule('schedule', priority=3).to_dict()],
+        )
+        form = PolicyForm(project=self.project, policy=policy)
+        choices = [value for value, label in form.fields['same_attribute'].choices]
+        self.assertIn('team_role', choices)
+        self.assertIn('schedule', choices)
+
     def test_save_creates_a_policy_with_saved_rules(self):
         form = self.form()
         form.is_valid()
