@@ -88,6 +88,20 @@ class RequiredValuesTestCase(SimpleTestCase):
         result = parse_cohort_csv(csv_file('first_name,last_name,email\nAda\n'))
         self.assertEqual([error.column for error in result.bad_rows], ['last_name', 'email'])
 
+    def test_short_row_missing_only_optional_columns_is_skipped_with_a_message(self):
+        result = parse_cohort_csv(csv_file(
+            'first_name,last_name,email,schedule,ambition\n'
+            'Ada,Lovelace,ada@example.org,1: Yes,3\n'
+            'Alan,Turing,alan@example.org\n'
+        ))
+        self.assertEqual([student['email'] for student in result.rows], ['ada@example.org'])
+        self.assertEqual(len(result.bad_rows), 1)
+        self.assertEqual(result.bad_rows[0].row_number, 3)
+        self.assertEqual(
+            result.bad_rows[0].message,
+            'Row 3: has 3 values but the header has 5. Every row needs a value for every column.',
+        )
+
     def test_rows_are_not_checked_when_a_column_is_missing(self):
         result = parse_cohort_csv(csv_file('first_name,last_name\n,\n'))
         self.assertEqual(len(result.file_errors), 1)

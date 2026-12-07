@@ -142,7 +142,24 @@ class ResultsViewsTestCase(TestCase):
         self.assertTemplateUsed(response, 'run_failed.html')
         self.assertEqual(response.context['run'].message, self.run.message)
         self.assertContains(response, self.run.message)
-        self.assertContains(response, '15.0 seconds')
+        self.assertContains(response, '15.00 seconds')
+
+    def test_failed_run_duration_is_rounded_to_two_decimal_places(self):
+        self.run.status = AllocationRun.Status.INFEASIBLE
+        self.run.duration_seconds = 0.38123456
+        self.run.save()
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse('run_detail', args=[self.run.pk]))
+        self.assertContains(response, 'Search duration: 0.38 seconds.')
+
+    def test_failed_run_with_a_tiny_duration_says_less_than_a_hundredth(self):
+        self.run.status = AllocationRun.Status.INFEASIBLE
+        self.run.duration_seconds = 0.000015860015992075205
+        self.run.save()
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse('run_detail', args=[self.run.pk]))
+        self.assertContains(response, 'Search duration: less than 0.01 seconds.')
+        self.assertNotContains(response, '0.0000158')
 
     def test_bad_policy_run_has_its_own_failure_message(self):
         self.run.status = 'bad_policy'
@@ -164,7 +181,7 @@ class ResultsViewsTestCase(TestCase):
         response = self.client.get(reverse('run_detail', args=[self.run.pk]))
         self.assertContains(response, 'This does not prove that none exists.')
         self.assertContains(response, self.run.message)
-        self.assertContains(response, '15.0 seconds')
+        self.assertContains(response, '15.00 seconds')
 
     def test_violation_groups_put_hard_rules_first_and_sort_teams_naturally(self):
         self.run.violations = [
