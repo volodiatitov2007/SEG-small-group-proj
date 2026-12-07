@@ -57,7 +57,7 @@ a{text-underline-offset:.2em}
 .site-nav .navbar-brand::before{content:"";width:1.25rem;height:1.25rem;border-radius:var(--r-pill);background:var(--signal)}
 .site-nav .nav-link{color:var(--bar-mute);min-height:44px;display:flex;align-items:center;padding-inline:var(--s2);border:0;border-radius:0;box-shadow:inset 0 -3px 0 transparent}
 .site-nav .nav-link:hover{color:var(--bar-ink);background:var(--bar-hi)}
-.site-nav .nav-link[aria-current=true]{color:var(--bar-ink);font-weight:700;box-shadow:inset 0 -3px 0 var(--signal)}
+.site-nav .nav-link[aria-current=page]{color:var(--bar-ink);font-weight:700;box-shadow:inset 0 -3px 0 var(--signal)}
 .site-nav :focus-visible,.skip-link:focus-visible{outline-color:var(--signal)}
 /* phones: tighter links (5 superuser items fit one row at 390) and the menu gets its own row under the brand */
 @media(max-width:575px){.site-nav .nav-link{padding-inline:calc(var(--s1) * .75)}.site-nav .nav{flex-basis:100%}}
