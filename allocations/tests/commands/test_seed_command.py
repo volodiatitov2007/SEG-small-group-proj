@@ -1,13 +1,23 @@
+from functools import partial
 from io import StringIO
+from unittest import mock
 
 from django.core.management import call_command
 from django.test import TestCase
 
+from allocations import services
 from allocations.models import AllocationRun, Cohort, Policy, Project, User
 
 
 class SeedCommandTestCase(TestCase):
     """Tests of the "python manage.py seed" command."""
+
+    @classmethod
+    def setUpTestData(cls):
+        # One seed is shared by the class; seeding again skips the demo run.
+        # The demo search is cut to 1 s here, test_seed_demo_command runs it in full.
+        with mock.patch('allocations.services.run_allocation', partial(services.run_allocation, time_limit=1)):
+            call_command('seed', stdout=StringIO())
 
     def seed(self):
         output = StringIO()
