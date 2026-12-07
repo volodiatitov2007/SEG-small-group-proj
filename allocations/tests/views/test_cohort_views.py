@@ -258,7 +258,7 @@ class CohortUploadViewTestCase(TestCase):
     def test_blank_c_score_is_saved_as_none_with_a_warning(self):
         response = self.upload('first_name,last_name,email,c-score\nAda,Lovelace,ada@example.org,\n', follow=True)
         self.assertIsNone(Student.objects.get().c_score)
-        self.assertContains(response, '1 warning</summary>')
+        self.assertContains(response, '1 warning from this upload')
         self.assertContains(response, 'c-score is blank')
 
     def test_good_file_redirects_to_the_cohort_with_a_message(self):
@@ -328,6 +328,17 @@ class CohortUploadViewTestCase(TestCase):
             'marks_file': SimpleUploadedFile('marks.csv', marks.encode('utf-8')),
         }
         return self.client.post(self.url, files, follow=True)
+
+    def test_invalid_marks_are_shown_in_a_visible_alert_naming_the_row_and_value(self):
+        response = self.upload_with_marks(
+            'first_name,last_name,email\nAda,Lovelace,ada@example.org\nAlan,Turing,alan@example.org\n',
+            'email,c-score\nada@example.org,abc\nalan@example.org,150\n',
+        )
+        self.assertContains(response, '<div class="alert alert-warning mb-3" role="alert">')
+        self.assertContains(response, '2 warnings from this upload')
+        self.assertNotContains(response, '<summary>2 warning')
+        self.assertContains(response, "Marks file: Row 2: c-score &#x27;abc&#x27; is not valid")
+        self.assertContains(response, "Marks file: Row 3: c-score &#x27;150&#x27; is not valid")
 
     def test_marks_file_gives_students_their_c_scores(self):
         self.upload_with_marks(
