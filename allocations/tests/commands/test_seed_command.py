@@ -3,7 +3,7 @@ from io import StringIO
 from django.core.management import call_command
 from django.test import TestCase
 
-from allocations.models import User
+from allocations.models import AllocationRun, Cohort, Policy, Project, User
 
 
 class SeedCommandTestCase(TestCase):
@@ -82,3 +82,17 @@ class SeedCommandTestCase(TestCase):
         self.assertIn('janedoe', output)
         self.assertIn('johndoe', output)
         self.assertIn('Allocation123', output)
+
+    def test_seed_also_creates_the_demo_project_for_johndoe_with_a_finished_run(self):
+        self.seed()
+        project = Project.objects.get(name='Demo 2026')
+        self.assertEqual(project.owner.username, 'johndoe')
+        self.assertEqual(Cohort.objects.filter(project=project).count(), 1)
+        self.assertEqual(Policy.objects.filter(project=project).count(), 1)
+        self.assertEqual(AllocationRun.objects.get(project=project).status, 'ok')
+
+    def test_seeding_twice_does_not_duplicate_the_demo_project(self):
+        self.seed()
+        self.seed()
+        self.assertEqual(Project.objects.count(), 1)
+        self.assertEqual(AllocationRun.objects.count(), 1)
