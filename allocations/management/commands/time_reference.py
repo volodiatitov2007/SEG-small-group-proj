@@ -10,7 +10,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from allocations.allocator import OK, allocate
 from allocations.csv_import import parse_upload
-from allocations.policies import AttainmentSpreadRule, EthnicityRule, GenderRule, TeamSizeRule, student_view
+from allocations.policies import AttainmentSpreadRule, EthnicityRule, GenderRule, SameAttributeRule, TeamSizeRule, student_view
 
 FIXTURES = Path(settings.BASE_DIR) / 'allocations/tests/fixtures/csv'
 SAMPLE_REGISTRATIONS = FIXTURES / 'sample_registrations_file.csv'
@@ -19,13 +19,13 @@ TIME_LIMIT_SECONDS = 30
 
 
 def reference_rules():
-    """Return the reference policy rules that exist so far."""
-    # shortcut: the same-attribute rule (open PR #28) is added here once it merges
+    """Return the reference policy rules."""
     return [
         TeamSizeRule(4, 5),
         GenderRule(hard=False, priority=1),
         EthnicityRule(priority=1),
         AttainmentSpreadRule(priority=2),
+        SameAttributeRule('schedule'),
     ]
 
 

@@ -15,6 +15,13 @@ REGISTRATIONS_HEADER = 'first_name,last_name,email,gender,ethnicity\n'
 MARKS_HEADER = 'name,email,c-score\n'
 
 
+def run_seed_demo(*args):
+    """Run seed_demo and return what it printed."""
+    output = StringIO()
+    call_command('seed_demo', *args, stdout=output)
+    return output.getvalue()
+
+
 class SeedDemoCommandTestCase(TestCase):
     """Tests of the "python manage.py seed_demo" command."""
 
@@ -24,9 +31,7 @@ class SeedDemoCommandTestCase(TestCase):
         )
 
     def run_command(self, *args):
-        output = StringIO()
-        call_command('seed_demo', *args, stdout=output)
-        return output.getvalue()
+        return run_seed_demo(*args)
 
     def write_csv(self, text):
         file = NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8')
@@ -34,51 +39,6 @@ class SeedDemoCommandTestCase(TestCase):
         file.write(text)
         file.close()
         return file.name
-
-    def test_creates_the_demo_project_owned_by_johndoe(self):
-        self.run_command()
-        project = Project.objects.get(name='Demo 2026')
-        self.assertEqual(project.owner, self.johndoe)
-
-    def test_loads_all_300_sample_students_into_one_cohort(self):
-        self.run_command()
-        cohort = Cohort.objects.get(project__name='Demo 2026')
-        self.assertEqual(cohort.students.count(), 300)
-
-    def test_prints_how_many_rows_were_imported_warned_about_and_skipped(self):
-        output = self.run_command()
-        self.assertIn('imported 300, warnings 0, skipped 0', output)
-
-    def test_creates_one_policy_with_the_reference_rules(self):
-        self.run_command()
-        policy = Policy.objects.get(project__name='Demo 2026')
-        self.assertEqual(policy.name, 'Reference policy')
-        self.assertEqual(policy.rules, [rule.to_dict() for rule in reference_rules()])
-        team_size = policy.rules[0]
-        self.assertEqual((team_size['key'], team_size['min_size'], team_size['max_size']), ('team_size', 4, 5))
-
-    def test_every_student_gets_a_c_score_from_the_marks_file(self):
-        self.run_command()
-        self.assertFalse(Student.objects.filter(c_score__isnull=True).exists())
-
-    def test_saves_one_finished_run_of_the_300_students_in_60_teams(self):
-        output = self.run_command()
-        run = AllocationRun.objects.get()
-        self.assertEqual(run.status, 'ok')
-        self.assertEqual(run.project.name, 'Demo 2026')
-        self.assertEqual(run.policy_snapshot['rules'], Policy.objects.get().rules)
-        self.assertEqual(run.teams.count(), 60)
-        self.assertIn('Saved one allocation run: ok, 60 teams.', output)
-
-    def test_running_it_twice_does_not_duplicate_anything(self):
-        self.run_command()
-        output = self.run_command()
-        self.assertEqual(Project.objects.filter(name='Demo 2026').count(), 1)
-        self.assertEqual(Cohort.objects.count(), 1)
-        self.assertEqual(Student.objects.count(), 300)
-        self.assertEqual(Policy.objects.count(), 1)
-        self.assertEqual(AllocationRun.objects.count(), 1)
-        self.assertIn('already has a cohort', output)
 
     def test_fails_with_a_message_when_johndoe_does_not_exist(self):
         self.johndoe.delete()
@@ -122,6 +82,10 @@ class SeedDemoCommandTestCase(TestCase):
         self.assertEqual(Student.objects.count(), 0)
 
     def test_the_allocation_search_runs_outside_the_database_transaction(self):
+        registrations = self.write_csv(
+            REGISTRATIONS_HEADER + 'Ann,One,ann@example.org,1,2\n' + 'Ben,Two,ben@example.org,2,4\n'
+        )
+        marks = self.write_csv(MARKS_HEADER)
         open_transactions = len(connection.savepoint_ids)
         seen = []
         real_run_allocation = services.run_allocation
@@ -132,5 +96,59 @@ class SeedDemoCommandTestCase(TestCase):
 
         with mock.patch('allocations.management.commands.seed_demo.services.run_allocation',
                         side_effect=run_allocation_and_note_transactions):
-            self.run_command()
+            self.run_command('--registrations', registrations, '--marks', marks)
         self.assertEqual(seen, [open_transactions])
+
+
+class SeedDemoSampleRunTestCase(TestCase):
+    """Tests of one real "python manage.py seed_demo" run on the sample files, shared by the class."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.johndoe = User.objects.create_user(
+            username='johndoe', first_name='John', last_name='Doe', email='johndoe@example.org', password='Allocation123',
+        )
+        cls.output = run_seed_demo()
+
+    def run_command(self, *args):
+        return run_seed_demo(*args)
+
+    def test_creates_the_demo_project_owned_by_johndoe(self):
+        project = Project.objects.get(name='Demo 2026')
+        self.assertEqual(project.owner, self.johndoe)
+
+    def test_loads_all_300_sample_students_into_one_cohort(self):
+        cohort = Cohort.objects.get(project__name='Demo 2026')
+        self.assertEqual(cohort.students.count(), 300)
+
+    def test_prints_how_many_rows_were_imported_warned_about_and_skipped(self):
+        self.assertIn('imported 300, warnings 0, skipped 0', self.output)
+
+    def test_creates_one_policy_with_the_reference_rules(self):
+        policy = Policy.objects.get(project__name='Demo 2026')
+        self.assertEqual(policy.name, 'Reference policy')
+        self.assertEqual(policy.rules, [rule.to_dict() for rule in reference_rules()])
+        team_size = policy.rules[0]
+        self.assertEqual((team_size['key'], team_size['min_size'], team_size['max_size']), ('team_size', 4, 5))
+
+    def test_every_student_gets_a_c_score_from_the_marks_file(self):
+        self.assertFalse(Student.objects.filter(c_score__isnull=True).exists())
+
+    def test_saves_one_finished_run_of_the_300_students_in_teams_of_4_or_5(self):
+        run = AllocationRun.objects.get()
+        self.assertEqual(run.status, 'ok')
+        self.assertEqual(run.project.name, 'Demo 2026')
+        self.assertEqual(run.policy_snapshot['rules'], Policy.objects.get().rules)
+        sizes = [team.members.count() for team in run.teams.all()]
+        self.assertEqual(sum(sizes), 300)
+        self.assertTrue(all(size in (4, 5) for size in sizes))
+        self.assertIn(f'Saved one allocation run: ok, {len(sizes)} teams.', self.output)
+
+    def test_running_it_twice_does_not_duplicate_anything(self):
+        output = self.run_command()
+        self.assertEqual(Project.objects.filter(name='Demo 2026').count(), 1)
+        self.assertEqual(Cohort.objects.count(), 1)
+        self.assertEqual(Student.objects.count(), 300)
+        self.assertEqual(Policy.objects.count(), 1)
+        self.assertEqual(AllocationRun.objects.count(), 1)
+        self.assertIn('already has a cohort', output)

@@ -21,7 +21,7 @@ class TimeReferenceCommandTestCase(TestCase):
 
     def test_sample_cohort_is_allocated_under_thirty_seconds_and_the_time_is_printed(self):
         output = self.run_command()
-        self.assertIn('Rules: team_size, gender, ethnicity, attainment', output)
+        self.assertIn('Rules: team_size, gender, ethnicity, attainment, same_attribute', output)
         self.assertIn('Students: 300 imported, 0 rows skipped', output)
         self.assertIn('Marks: 300 students got a mark matched', output)
         self.assertIn('Status: ok.', output)
