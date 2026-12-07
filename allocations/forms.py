@@ -25,6 +25,7 @@ class BootstrapFormMixin:
 
 
 PRIORITY_CHOICES = [(1, '1 (high)'), (2, '2 (medium)'), (3, '3 (low)')]
+MAX_UPLOAD_MEGABYTES = 1
 
 
 class PolicyForm(BootstrapFormMixin, forms.Form):
@@ -301,23 +302,35 @@ class CohortUploadForm(BootstrapFormMixin, forms.Form):
 
     file = forms.FileField(
         label='Registrations CSV file',
-        help_text='Columns first_name, last_name and email, and optionally gender, ethnicity, c-score and others.',
+        help_text=(
+            'Columns first_name, last_name and email, and optionally gender, ethnicity, c-score and others. '
+            f'Up to {MAX_UPLOAD_MEGABYTES} MB.'
+        ),
         widget=forms.FileInput(attrs={'accept': '.csv'}),
     )
     marks_file = forms.FileField(
         label='Marks CSV file (optional)',
         required=False,
-        help_text='Columns email and c-score. Each c-score is matched to a student by email.',
+        help_text=f'Columns email and c-score. Each c-score is matched to a student by email. Up to {MAX_UPLOAD_MEGABYTES} MB.',
         widget=forms.FileInput(attrs={'accept': '.csv'}),
     )
 
     def clean_file(self):
-        """Only accept a registrations file whose name ends in .csv."""
-        return _csv_file_only(self.cleaned_data['file'])
+        """Only accept a registrations file that is a .csv file and not too big."""
+        return _small_csv_file_only(self.cleaned_data['file'])
 
     def clean_marks_file(self):
-        """Only accept a marks file whose name ends in .csv, if one was given."""
-        return _csv_file_only(self.cleaned_data['marks_file'])
+        """Only accept a marks file that is a .csv file and not too big, if one was given."""
+        return _small_csv_file_only(self.cleaned_data['marks_file'])
+
+
+def _small_csv_file_only(file):
+    """Return the file if its name ends in .csv and it is not too big, or raise a validation error."""
+    if file and not file.name.lower().endswith('.csv'):
+        raise forms.ValidationError('Please upload a .csv file.')
+    if file and file.size > MAX_UPLOAD_MEGABYTES * 1024 * 1024:
+        raise forms.ValidationError(f'This file is too big. The largest file you can upload is {MAX_UPLOAD_MEGABYTES} MB.')
+    return file
 
 
 def _csv_file_only(file):

@@ -3,12 +3,14 @@
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase
 
-from allocations.forms import CohortUploadForm
+from allocations.forms import MAX_UPLOAD_MEGABYTES, CohortUploadForm
+
+MAX_UPLOAD_BYTES = MAX_UPLOAD_MEGABYTES * 1024 * 1024
 
 
-def uploaded_file(name):
-    """Return a small file, as if it had been uploaded with this name."""
-    return SimpleUploadedFile(name, b'first_name,last_name,email\n', content_type='text/csv')
+def uploaded_file(name, content=b'first_name,last_name,email\n'):
+    """Return a file, as if it had been uploaded with this name."""
+    return SimpleUploadedFile(name, content, content_type='text/csv')
 
 
 class CohortUploadFormTestCase(SimpleTestCase):
@@ -45,3 +47,26 @@ class CohortUploadFormTestCase(SimpleTestCase):
         form = CohortUploadForm(data={}, files=files)
         self.assertFalse(form.is_valid())
         self.assertIn('Please upload a .csv file.', form.errors['marks_file'])
+
+    def test_file_at_the_size_limit_is_valid(self):
+        form = CohortUploadForm(data={}, files={'file': uploaded_file('cohort.csv', b'a' * MAX_UPLOAD_BYTES)})
+        self.assertTrue(form.is_valid())
+
+    def test_file_over_the_size_limit_is_rejected(self):
+        form = CohortUploadForm(data={}, files={'file': uploaded_file('cohort.csv', b'a' * (MAX_UPLOAD_BYTES + 1))})
+        self.assertFalse(form.is_valid())
+        self.assertIn(
+            f'This file is too big. The largest file you can upload is {MAX_UPLOAD_MEGABYTES} MB.', form.errors['file']
+        )
+
+    def test_marks_file_over_the_size_limit_is_rejected(self):
+        files = {
+            'file': uploaded_file('cohort.csv'),
+            'marks_file': uploaded_file('marks.csv', b'a' * (MAX_UPLOAD_BYTES + 1)),
+        }
+        form = CohortUploadForm(data={}, files=files)
+        self.assertFalse(form.is_valid())
+        self.assertIn(
+            f'This file is too big. The largest file you can upload is {MAX_UPLOAD_MEGABYTES} MB.',
+            form.errors['marks_file'],
+        )
