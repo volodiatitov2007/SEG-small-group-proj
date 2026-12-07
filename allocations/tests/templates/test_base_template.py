@@ -5,7 +5,8 @@ from django.templatetags.static import static
 from django.test import TestCase
 from django.urls import reverse
 
-from allocations.models import Cohort, Project
+from allocations.models import Cohort, Policy, Project
+from allocations.policies import GenderRule, TeamSizeRule
 from allocations.tests.helpers import create_superuser, create_user
 
 BOOTSTRAP_CDN = 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css'
@@ -140,9 +141,12 @@ class BaseTemplateTestCase(TestCase):
         project = Project.objects.create(owner=self.user, name='Group project')
         self.client.force_login(self.user)
         cohort = Cohort.objects.create(project=project, original_filename='students.csv', columns=[])
+        rules = [TeamSizeRule(4, 5).to_dict(), GenderRule().to_dict()]
+        policy = Policy.objects.create(project=project, name='Reference', rules=rules)
         for url in [
             reverse('project_detail', args=[project.id]),
             reverse('policy_list', args=[project.id]),
+            reverse('policy_delete', args=[policy.id]),
             reverse('cohort_delete', args=[cohort.id]),
         ]:
             with self.subTest(url=url):
