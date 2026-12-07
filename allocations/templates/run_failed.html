@@ -35,7 +35,7 @@
   <section class="card" aria-labelledby="run-info-h">
     <div class="card-body">
       <h2 id="run-info-h" class="h5">Run details</h2>
-      <p class="mb-1">Search duration: {{ run.duration_seconds|default_if_none:'Not recorded' }}{% if run.duration_seconds != None %} seconds{% endif %}.</p>
+      <p class="mb-1">Search duration: {% if run.duration_seconds is None %}Not recorded{% elif run.duration_seconds < 0.01 %}less than 0.01 seconds{% else %}{{ run.duration_seconds|floatformat:2 }} seconds{% endif %}.</p>
       {% if policy_lines %}
         <p class="mb-1">Policy used:</p>
         <ul class="mb-0">{% for line in policy_lines %}<li>{{ line }}</li>{% endfor %}</ul>

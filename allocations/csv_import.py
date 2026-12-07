@@ -60,6 +60,7 @@ def parse_cohort_csv(uploaded_file):
         problems_before = len(result.bad_rows)
         _check_required_values(row, row_number, result)
         _check_email(row, row_number, seen_emails, result)
+        _check_row_length(row, row_number, columns, result)
         for column, allowed in CODED_COLUMNS.items():
             if column in columns:
                 _check_code(row, row_number, column, allowed, result)
@@ -123,6 +124,19 @@ def _check_required_values(row, row_number, result):
                 value='',
                 message=f'Row {row_number}: {column} is empty. Every student needs a first name, last name, and email.',
             ))
+
+
+def _check_row_length(row, row_number, columns, result):
+    """Report a row with fewer values than the header, unless it is already reported for something else."""
+    if None in row.values() and not any(problem.row_number == row_number for problem in result.bad_rows):
+        found = sum(value is not None for value in row.values())
+        result.bad_rows.append(Problem(
+            row_number=row_number,
+            column='',
+            value='',
+            message=f'Row {row_number}: has {found} value{"s" if found != 1 else ""} but the header has {len(columns)}. '
+                    'Every row needs a value for every column.',
+        ))
 
 
 def _check_email(row, row_number, seen_emails, result):

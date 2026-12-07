@@ -21,6 +21,12 @@ class LogInFormTestCase(TestCase):
         form = LogInForm(self.request)
         self.assertIsInstance(form.fields['password'].widget, forms.PasswordInput)
 
+    def test_username_field_is_not_autofocused(self):
+        # Autofocus would make the first Tab skip the skip link.
+        form = LogInForm(self.request)
+        self.assertNotIn('autofocus', form.fields['username'].widget.attrs)
+        self.assertNotIn('autofocus', form['username'].as_widget())
+
     def test_fields_have_bootstrap_class(self):
         form = LogInForm(self.request)
         for field in form.fields.values():
