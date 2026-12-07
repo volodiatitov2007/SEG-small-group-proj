@@ -237,6 +237,11 @@ class PolicyForm(BootstrapFormMixin, forms.Form):
 class LogInForm(BootstrapFormMixin, AuthenticationForm):
     """Form to log in with a username and password."""
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Django focuses the username field, which makes the first Tab skip the skip link.
+        self.fields['username'].widget.attrs.pop('autofocus', None)
+
 
 class PasswordForm(BootstrapFormMixin, PasswordChangeForm):
     """Form for a logged in user to change their own password."""
