@@ -19,6 +19,14 @@ class PolicyDeleteViewTestCase(TestCase):
         self.list_url = reverse('policy_list', kwargs={'project_id': self.project.id})
         self.edit_url = reverse('policy_update', kwargs={'policy_id': self.policy.id})
 
+    def test_delete_page_has_breadcrumbs_back_to_the_policies(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(self.url)
+        self.assertContains(
+            response, f'<li class="breadcrumb-item"><a href="{self.list_url}">Allocation policies</a></li>', html=True
+        )
+        self.assertContains(response, '<li class="breadcrumb-item active" aria-current="page">Delete policy</li>', html=True)
+
     def test_policy_delete_url(self):
         self.assertEqual(self.url, f'/policies/{self.policy.id}/delete/')
 

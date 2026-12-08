@@ -160,6 +160,12 @@ class ProjectDeleteViewTestCase(TestCase):
         self.url = reverse('project_delete', args=[self.project.id])
         self.client.force_login(self.user)
 
+    def test_delete_page_has_breadcrumbs_back_to_the_project(self):
+        response = self.client.get(self.url)
+        project_url = reverse('project_detail', args=[self.project.id])
+        self.assertContains(response, f'<li class="breadcrumb-item"><a href="{project_url}">SEG 2026</a></li>', html=True)
+        self.assertContains(response, '<li class="breadcrumb-item active" aria-current="page">Delete project</li>', html=True)
+
     def test_project_delete_url(self):
         self.assertEqual(self.url, f'/projects/{self.project.id}/delete/')
 

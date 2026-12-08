@@ -19,11 +19,11 @@
 
   <div class="callout mb-3" role="alert">
     {% if run.status == 'bad_policy' %}
-      <p class="mb-0"><strong>Policy cannot be read.</strong> {{ run.message }} Fix the policy, then run the allocation again.</p>
+      <p class="mb-0"><strong>Policy cannot be read.</strong> {{ run.message }} Fix <a href="{% url 'policy_list' run.project_id %}">the policy</a>, then run the allocation again.</p>
     {% elif run.status == 'infeasible' %}
       <p class="mb-0"><strong>Known infeasible.</strong>
         {{ run.message|default:'The configured conditions cannot be met together.' }}
-        Change <a href="{% url 'project_detail' run.project_id %}">the policy</a>, then run the allocation again.</p>
+        Change <a href="{% url 'policy_list' run.project_id %}">the policy</a>, then run the allocation again.</p>
     {% else %}
       <p class="mb-0"><strong>No valid allocation found within the time limit.</strong>
         This does not prove that none exists.

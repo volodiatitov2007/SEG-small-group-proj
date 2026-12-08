@@ -1,5 +1,15 @@
 {% extends 'base.html' %}
 
+{% block breadcrumbs %}
+  <nav aria-label="Breadcrumb">
+    <ol class="breadcrumb mb-2">
+      <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_detail' project.id %}">{{ project.name }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Delete project</li>
+    </ol>
+  </nav>
+{% endblock %}
+
 {% block content %}
   <h1>Delete project</h1>
   <p>Are you sure you want to delete {{ project.name }}? This also deletes its cohorts, students and allocation runs. This cannot be undone.</p>

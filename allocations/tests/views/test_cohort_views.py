@@ -156,6 +156,16 @@ class CohortDeleteViewTestCase(TestCase):
     def add_run(self):
         AllocationRun.objects.create(project=self.project, cohort=self.cohort, status=AllocationRun.Status.OK)
 
+    def test_delete_page_has_breadcrumbs_back_to_the_cohort(self):
+        response = self.client.get(self.url)
+        project_url = reverse('project_detail', args=[self.project.id])
+        cohort_url = reverse('cohort_detail', args=[self.cohort.id])
+        self.assertContains(response, f'<li class="breadcrumb-item"><a href="{project_url}">SEG 2026</a></li>', html=True)
+        self.assertContains(
+            response, f'<li class="breadcrumb-item text-break"><a href="{cohort_url}">cohort.csv</a></li>', html=True
+        )
+        self.assertContains(response, '<li class="breadcrumb-item active" aria-current="page">Delete cohort</li>', html=True)
+
     def test_cohort_delete_url(self):
         self.assertEqual(self.url, f'/cohorts/{self.cohort.id}/delete/')
 
