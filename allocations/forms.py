@@ -338,13 +338,6 @@ def _small_csv_file_only(file):
     return file
 
 
-def _csv_file_only(file):
-    """Return the file if its name ends in .csv, or raise a validation error."""
-    if file and not file.name.lower().endswith('.csv'):
-        raise forms.ValidationError('Please upload a .csv file.')
-    return file
-
-
 class ProjectForm(BootstrapFormMixin, forms.ModelForm):
     """Form to create or edit a project."""
 

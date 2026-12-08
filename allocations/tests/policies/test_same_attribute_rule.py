@@ -43,3 +43,6 @@ class SameAttributeRuleTestCase(SimpleTestCase):
     def test_attribute_name_must_not_be_blank(self):
         with self.assertRaisesMessage(ValueError, 'Choose an attribute for the same-attribute rule.'):
             SameAttributeRule('   ')
+
+    def test_label_names_the_attribute_in_words(self):
+        self.assertEqual(SameAttributeRule('team_role').label, 'Same attribute: Team role')

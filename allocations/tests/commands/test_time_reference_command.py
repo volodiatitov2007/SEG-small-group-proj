@@ -1,9 +1,13 @@
 import os
 from io import StringIO
 from tempfile import NamedTemporaryFile
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from django.core.management import CommandError, call_command
 from django.test import TestCase
+
+from allocations.allocator import OK
 
 
 class TimeReferenceCommandTestCase(TestCase):
@@ -63,6 +67,13 @@ class TimeReferenceCommandTestCase(TestCase):
         marks = self.write_csv('name,c-score\nA,50\n')
         with self.assertRaisesMessage(CommandError, "Marks file: Required column 'email' is missing"):
             self.run_command('--registrations', registrations, '--marks', marks)
+
+    def test_allocation_that_takes_thirty_seconds_or_more_fails_with_the_time(self):
+        path = self.write_csv(self.small_cohort)
+        slow_result = SimpleNamespace(status=OK, message='Teams made.', duration_seconds=31.5)
+        with patch('allocations.management.commands.time_reference.allocate', return_value=slow_result):
+            with self.assertRaisesMessage(CommandError, 'The allocation took 31.50 s, over the limit.'):
+                self.run_command('--csv', path)
 
     def write_csv(self, text):
         """Write a CSV to a temporary file and return its path."""
