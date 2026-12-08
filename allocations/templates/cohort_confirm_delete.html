@@ -1,5 +1,16 @@
 {% extends 'base.html' %}
 
+{% block breadcrumbs %}
+  <nav aria-label="Breadcrumb">
+    <ol class="breadcrumb mb-2">
+      <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_detail' cohort.project.id %}">{{ cohort.project.name }}</a></li>
+      <li class="breadcrumb-item text-break"><a href="{% url 'cohort_detail' cohort.id %}">{{ cohort.original_filename }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Delete cohort</li>
+    </ol>
+  </nav>
+{% endblock %}
+
 {% block content %}
   <h1>Delete cohort</h1>
   {% if run_count %}

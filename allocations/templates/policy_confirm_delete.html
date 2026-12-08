@@ -1,5 +1,16 @@
 {% extends 'base.html' %}
 
+{% block breadcrumbs %}
+  <nav aria-label="Breadcrumb">
+    <ol class="breadcrumb mb-2">
+      <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_detail' policy.project.id %}">{{ policy.project.name }}</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'policy_list' policy.project.id %}">Allocation policies</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Delete policy</li>
+    </ol>
+  </nav>
+{% endblock %}
+
 {% block content %}
   <h1>Delete policy</h1>
   <p>Are you sure you want to delete the policy {{ policy.name }}? This cannot be undone.</p>

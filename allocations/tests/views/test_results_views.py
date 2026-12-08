@@ -418,13 +418,15 @@ class ResultsViewsTestCase(TestCase):
 
     def test_failed_run_pages_say_what_to_do_next_in_an_alert(self):
         project_url = reverse('project_detail', args=[self.project.pk])
+        policies_url = reverse('policy_list', args=[self.project.pk])
         self.client.force_login(self.owner)
-        for status, next_step in (
-            (AllocationRun.Status.INFEASIBLE, 'the policy</a>, then run the allocation again.'),
-            (AllocationRun.Status.TIMEOUT, 'Run again</a>, or loosen the policy.'),
+        for status, url, next_step in (
+            (AllocationRun.Status.INFEASIBLE, policies_url, 'the policy</a>, then run the allocation again.'),
+            ('bad_policy', policies_url, 'the policy</a>, then run the allocation again.'),
+            (AllocationRun.Status.TIMEOUT, project_url, 'Run again</a>, or loosen the policy.'),
         ):
             self.run.status = status
             self.run.save(update_fields=['status'])
             response = self.client.get(reverse('run_detail', args=[self.run.pk]))
             self.assertContains(response, 'role="alert"')
-            self.assertContains(response, f'<a href="{project_url}">{next_step}')
+            self.assertContains(response, f'<a href="{url}">{next_step}')
